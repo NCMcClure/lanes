@@ -124,10 +124,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -l installers dist
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" installers/* dist/lanes-plugin.zip --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" installers/* dist/lanes-plugin.zip \
-              --draft --title "Lanes $GITHUB_REF_NAME" --generate-notes
+          # The bundles arrive in a folder per kind (nsis, msi, dmg, deb, ...): gather the files themselves.
+          mapfile -t files < <(find installers -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' \
+            -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) | sort)
+          printf '%s\n' "${files[@]}"
+          test "${#files[@]}" -ge 4
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "Lanes $GITHUB_REF_NAME" --generate-notes
           fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" dist/lanes-plugin.zip --clobber
