@@ -10,7 +10,7 @@ still open. The rest of the project adapts to this page, so update it when a tes
 |---|---|---|
 | Plugin skills load | Yes | Seen first-hand |
 | Duet creates channels on request (name, group, icon, color) | Yes | Seen first-hand |
-| Duet can set or edit a channel's custom instructions | **No**: it can read them, but only the person can fill in the Instructions field | Seen first-hand, 2026-11-30 |
+| An agent can change its own channel's instructions | **By proposal**: it posts a card with the new text, and the change happens when the person presses Update. It has no tool for another channel's instructions | Probe 0.3.0, 2026-12-01 |
 | Custom (remote MCP) connectors work, including from scheduled runs | Yes | Seen first-hand |
 | Groups nest; channels do not | Yes | Seen first-hand |
 | Per-channel icon, color and custom instructions | Yes | Seen first-hand |
@@ -24,7 +24,32 @@ still open. The rest of the project adapts to this page, so update it when a tes
 | A connector address on a non-standard port (`:10000`) | **Refused**: "Couldn't reach this address", and no request reached the hub, though the address answered from the public internet | Tried 2026-11-30 |
 | A hook can find the plugin's own files (`CLAUDE_PLUGIN_ROOT` is set) | Yes | Probe 0.2.0 |
 | A hook is told which channel it runs in | **No**: only a session id, the transcript path, the working folder and the event name | Probe 0.2.0 |
-| Reactions readable | **Unknown**: none seen, no way found to read them | Probe |
+| Reactions reach the agent | Yes: the emoji, a count, who reacted, and the id of the message reacted to. **Not the message's words**, so the agent matches the id to what it posted | Probe 0.3.0 |
+
+## Probe 0.3.0 (2026-12-01)
+
+Run in a throwaway channel. What it settled:
+
+| Question | Answer | What it means for Lanes |
+|---|---|---|
+| Can a lane write its own instructions? | Through a card the person approves with one press. The card tool says instructions hold up to 2,000 characters | The paste step becomes "press Update". `INSTRUCTION_LIMIT` stays 2,000, and that budget now has to hold the personal part too |
+| Another channel's instructions? | Readable, never writable | A new lane has to set its own, so the creating agent hands it a brief |
+| Posting into another channel | `message_project` sends that channel's Claude a hidden note, when the person asked for it | The creating agent can hand the brief over directly; the person only opens the channel |
+| Creating a channel | `create_project` takes a name, a purpose and a template. Group, icon and color are set afterwards with `update_project` | `setup` and `add-lane` create, then update |
+| Icons | checklist, calendar, email, dollarSign, chart, globe, mapPin, home, box, slides, folder, edit, search, heart, people, briefcase, book, plane, car, food, bag, gift, sprout, music | Packs name icons from this list, and `lint` checks them. Reflect uses `sprout` |
+| Colors | fig, coral, peach, clay, pencil, matcha, mineral, cloud, sky, heather | Same. Reflect uses `matcha` |
+| The front door | This account has no "Everything" channel. The default is the main chat, called "Claude", and it has an instructions field other channels can read | Skills say "the main chat (Everything, or Claude on some accounts)" and find it by being the default, not by name |
+| Reactions | See the table above. A reaction carries a message id and no text | One item per message, and the lane looks the message up by id |
+| An image in a message | **Markdown images are refused** ("text must not contain script-scheme links, markdown images, or HTML resource-fetch tags"). A file saved in the channel's files can be attached | Cover art has to arrive as a file, so the hub hands the picture over as data from a tool, not as an address |
+| Outside addresses | Everything is blocked until allowed: both test fetches failed with "CONNECT tunnel failed, response 403". The agent cannot see or change the allowed list | Lanes name the exact domains to allow, and treat that 403 as "ask the person to allow this domain" |
+| Pages | Can be created, pinned, and republished by a routine. A page blocks outside images, and what it shows is fixed when it is published | Pages embed pictures as data, and a routine republishes them. Whether a routine's run has connector tools is not yet seen |
+| Chat search | Works across channels and older chats when "Search and reference chats" is on | The lane brief can also be found this way |
+| Notion and Evernote | Both can be connected (neither is, on the tested account) | The notes home can live in either |
+| Shopping without a plugin | Browses shops and fills carts in a cloud browser, watches prices with routines, pays only through Stripe Link or Shop Pay | The Shopping lane uses these and adds nothing of its own |
+
+Still open: whether a routine's run can call connector tools when it republishes a page, whether a
+picture returned by a hub tool can be saved and attached to a message, and whether the main chat
+can change its own instructions the same way a channel can.
 
 ## To test
 

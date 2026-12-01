@@ -1,6 +1,6 @@
 {
   "name": "lanes-probe",
   "displayName": "Lanes Probe",
-  "version": "0.2.0",
-  "description": "A throwaway plugin that reports which plugin features an app actually loads: skills, bundled reference files, and hooks. Install it, say \"run the lanes probe\", and read the report."
+  "version": "0.3.0",
+  "description": "A throwaway plugin that reports what an app lets a plugin and its agent do: editing channel instructions, posting across channels, reactions, images, blocked domains and pages. Install it, say \"run the lanes probe\" in a test channel, and read the report."
 }

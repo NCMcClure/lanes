@@ -68,7 +68,7 @@ the `front-door` skill, and `nudges` adds optional check-ins through the day.
 In Claude Code, the repository is also a plugin marketplace:
 
 ```
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add NCMcClure/lanes
 /plugin install lanes@lanes
 ```
 
