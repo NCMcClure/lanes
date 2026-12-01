@@ -1,0 +1,16 @@
+id = "home"
+name = "Home"
+version = 1
+summary = "One shopping list, a nudge when staples run low, and optional prices and cart at Kroger-family stores."
+group = "Home"
+color = "green"
+icons = ["shopping cart", "basket", "house"]
+skill = "home"
+blocks = ["voice", "capture", "confirm", "lane"]
+needs = ["groceries"]
+optional = ["tasks"]
+
+[[routine]]
+name = "Staples check"
+when = "every afternoon"
+prompt = "Call the hub's pulse tool with lane 'home'. If wake is false, post nothing. Otherwise follow the lanes:home skill."

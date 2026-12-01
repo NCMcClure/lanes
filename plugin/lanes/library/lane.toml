@@ -1,0 +1,16 @@
+id = "library"
+name = "Library"
+version = 1
+summary = "Finds things you read, watched or wrote down, and sends a short weekly look back at what held your attention."
+group = "Knowledge"
+color = "purple"
+icons = ["books", "bookmark", "magnifying glass"]
+skill = "library"
+blocks = ["voice", "untrusted", "firstline", "lane"]
+needs = ["history"]
+optional = ["notes"]
+
+[[routine]]
+name = "Weekly look back"
+when = "once a week, on a quiet evening"
+prompt = "Post the weekly look back per the lanes:library skill. If there is too little to say, post nothing."

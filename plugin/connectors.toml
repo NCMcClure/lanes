@@ -1,0 +1,50 @@
+# What a lane can need, in the words the setup conversation uses, and the connectors that provide it.
+# Stock connectors come first: the hub only covers what they don't.
+
+[capability.tasks]
+label = "a task app"
+options = ["Todoist", "Microsoft To Do", "Google Tasks"]
+
+[capability.calendar]
+label = "a calendar"
+options = ["Google Calendar", "Outlook Calendar"]
+
+[capability.mail]
+label = "email"
+options = ["Gmail", "Outlook"]
+
+[capability.files]
+label = "a place for notes and documents"
+options = ["Google Drive", "OneDrive", "Notion", "Lanes hub: notes"]
+
+[capability.news]
+label = "news sources"
+options = ["Lanes hub: news"]
+
+[capability.groceries]
+label = "a shopping list"
+options = ["Lanes hub: groceries"]
+
+[capability.history]
+label = "your browsing history"
+options = ["Lanes hub: history (needs the companion on your computer)"]
+
+[capability.notes]
+label = "your own notes folder"
+options = ["Lanes hub: notes (needs the companion on your computer)"]
+
+[capability.media]
+label = "your media server"
+options = ["Lanes hub: media (needs the companion, and Overseerr or Jellyseerr on your network)"]
+
+[capability.finance]
+label = "your budget"
+options = ["Lanes hub: finance (needs the companion, and a budget in Actual Budget)"]
+
+[capability.racing]
+label = "your iRacing account"
+options = ["Lanes hub: racing (experimental; needs the companion on a computer where you're logged in to iRacing)"]
+
+[capability.places]
+label = "places near you"
+options = ["Lanes hub: places (the hub needs a Google Maps key)"]

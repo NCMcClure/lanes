@@ -1,0 +1,16 @@
+id = "money"
+name = "Money"
+version = 1
+summary = "Answers questions about your budget and spending, and a short weekly check on where the month stands."
+group = "Life"
+color = "teal"
+icons = ["coins", "wallet", "bank"]
+skill = "money"
+blocks = ["voice", "confirm", "firstline", "lane"]
+needs = ["finance"]
+optional = ["files"]
+
+[[routine]]
+name = "Weekly money check"
+when = "once a week, on a weekend morning"
+prompt = "Post the weekly money check per the lanes:money skill. If the budget can't be reached or nothing needs attention, post nothing."

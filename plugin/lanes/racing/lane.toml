@@ -1,0 +1,21 @@
+id = "racing"
+name = "Sim Racing"
+version = 1
+summary = "Your iRacing results, ratings and schedule, with one coaching point from your own laps. Experimental."
+group = "Fun"
+color = "red"
+icons = ["checkered flag", "steering wheel", "racing car"]
+skill = "racing"
+blocks = ["voice", "untrusted", "firstline", "lane"]
+needs = ["racing"]
+optional = ["files"]
+
+[[routine]]
+name = "Race report"
+when = "every morning"
+prompt = "Call the hub's pulse tool with lane 'racing'. If wake is false, post nothing. Otherwise post the race report per the lanes:racing skill."
+
+[[routine]]
+name = "Week in racing"
+when = "once a week, Monday morning"
+prompt = "Post the weekly recap per the lanes:racing skill. No races and no practice in the week: post nothing."

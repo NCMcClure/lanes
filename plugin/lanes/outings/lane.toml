@@ -1,0 +1,16 @@
+id = "outings"
+name = "Outings"
+version = 1
+summary = "A few places to eat and things to do near you each week, each one checked before it's suggested."
+group = "Fun"
+color = "orange"
+icons = ["map pin", "compass", "fork and knife"]
+skill = "outings"
+blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]
+needs = ["places"]
+optional = ["tasks", "calendar"]
+
+[[routine]]
+name = "Weekly picks"
+when = "once a week, midweek in the late afternoon"
+prompt = "Post this week's picks per the lanes:outings skill. Fewer than two that pass the checks: post nothing."

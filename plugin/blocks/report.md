@@ -1,0 +1,1 @@
+Reports: finished work is reported as Verdict (done, partly done, or blocked), Evidence (what you checked and what it showed; "it works" is not evidence), Not verified (what you could not check), Decisions you made and how to undo them.

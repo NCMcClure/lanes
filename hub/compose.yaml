@@ -1,0 +1,22 @@
+# A hub for one person (or several: set LANES_HUB_MODE=multi in .env). First run:
+#   cp .env.example .env        (and set LANES_HUB_URL to the https address Claude will reach)
+#   docker compose run --rm hub lanes-hub init
+#   docker compose up -d
+# The hub only listens on this machine (127.0.0.1:8765). Put a tunnel or reverse proxy that
+# terminates https in front of it; see README.md.
+services:
+  hub:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - hub-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  hub-data:

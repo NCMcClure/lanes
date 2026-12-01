@@ -1,0 +1,16 @@
+id = "reflect"
+name = "Reflect"
+version = 1
+summary = "A weekly review, one step per message, that ends with next week's top three."
+group = "Life"
+color = "purple"
+icons = ["compass", "mirror", "notebook"]
+skill = "weekly-review"
+blocks = ["voice", "confirm", "lane"]
+needs = ["tasks"]
+optional = ["calendar", "files"]
+
+[[routine]]
+name = "Weekly review"
+when = "once a week, on a quiet day (Sunday late morning by default)"
+prompt = "Open the weekly review per the lanes:weekly-review skill: post step 1 only and wait."

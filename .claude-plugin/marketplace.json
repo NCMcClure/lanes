@@ -1,0 +1,16 @@
+{
+  "name": "lanes",
+  "owner": { "name": "Lanes contributors" },
+  "metadata": {
+    "description": "Lanes: single-purpose channels for Claude Duet, with an optional hub for sources Claude has no connector for."
+  },
+  "plugins": [
+    {
+      "name": "lanes",
+      "source": "./plugin",
+      "description": "Turns Claude Duet into a set of single-purpose channels (lanes): a front door that files whatever you drop on it, a daily kickoff and wrap, a weekly review, an inbox helper, and more you can add.",
+      "category": "productivity",
+      "keywords": ["duet", "channels", "assistant", "capture", "daily", "review"]
+    }
+  ]
+}

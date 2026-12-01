@@ -1,0 +1,11 @@
+id = "shopping"
+name = "Shopping"
+version = 1
+summary = "Researches a purchase as far as its price deserves and gives you a short, honest shortlist. Never buys."
+group = "Home"
+color = "green"
+icons = ["shopping bag", "tag", "cart"]
+skill = "shopping"
+blocks = ["voice", "untrusted", "firstline", "lane"]
+needs = []
+optional = ["files", "tasks"]

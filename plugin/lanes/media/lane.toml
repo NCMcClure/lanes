@@ -1,0 +1,21 @@
+id = "media"
+name = "Media"
+version = 1
+summary = "A few film and series picks based on what you actually watch, and requests to your own media server."
+group = "Fun"
+color = "pink"
+icons = ["popcorn", "clapperboard", "television"]
+skill = "media"
+blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]
+needs = ["media"]
+optional = []
+
+[[routine]]
+name = "Picks"
+when = "twice a week, late afternoon"
+prompt = "Post picks per the lanes:media skill. If nothing clears the bar, post nothing."
+
+[[routine]]
+name = "Ready to watch"
+when = "every evening"
+prompt = "Call the hub's pulse tool with lane 'media'. If wake is false, post nothing. Otherwise say what is ready to watch, in one line."

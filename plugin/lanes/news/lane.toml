@@ -1,0 +1,16 @@
+id = "news"
+name = "News"
+version = 1
+summary = "A short daily pick from the feeds and topics you follow, tuned by what you react to."
+group = "Knowledge"
+color = "red"
+icons = ["newspaper", "globe", "megaphone"]
+skill = "news"
+blocks = ["voice", "untrusted", "firstline", "lane"]
+needs = ["news"]
+optional = []
+
+[[routine]]
+name = "News check"
+when = "every morning, before the Daily kickoff"
+prompt = "Call the hub's pulse tool with lane 'news'. If wake is false, post nothing. Otherwise post today's picks per the lanes:news skill."

@@ -1,0 +1,21 @@
+id = "daily"
+name = "Daily"
+version = 1
+summary = "A morning kickoff and an evening wrap, with one-word replies."
+group = "Life"
+color = "amber"
+icons = ["sun", "sunrise", "calendar"]
+skill = "daily-rhythm"
+blocks = ["voice", "confirm", "asks", "lane"]
+needs = ["tasks"]
+optional = ["calendar", "files"]
+
+[[routine]]
+name = "Morning kickoff"
+when = "every morning, around when the day starts"
+prompt = "Post the morning kickoff per the lanes:daily-rhythm skill."
+
+[[routine]]
+name = "Evening wrap"
+when = "every evening, a couple of hours before bed"
+prompt = "Post the evening wrap per the lanes:daily-rhythm skill."

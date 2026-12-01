@@ -1,0 +1,48 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    name: Nothing personal or secret ships
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/privacy_scan.py
+
+  plugin:
+    name: Plugin packs and skills
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/lanes.py lint
+      - run: python3 tools/lanes.py check
+      - run: python3 -m unittest discover -s tests
+      - run: python3 tools/lanes.py zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanes-plugin
+          path: dist/lanes-plugin.zip
+
+  hub:
+    name: Hub and companion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+        working-directory: hub
+      - run: uv run pytest -q
+        working-directory: hub

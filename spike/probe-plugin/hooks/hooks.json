@@ -1,0 +1,14 @@
+{
+  "description": "Each hook prints one line. If a line reaches the model's context, that hook event fires in this app.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "echo 'LANES_PROBE hook fired: SessionStart'; echo \"LANES_PROBE2 plugin root: ${CLAUDE_PLUGIN_ROOT:-unset}\"; echo \"LANES_PROBE2 hook input: $(head -c 800)\"", "timeout": 5 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "echo 'LANES_PROBE hook fired: UserPromptSubmit'", "timeout": 5 }] }
+    ],
+    "PreToolUse": [
+      { "hooks": [{ "type": "command", "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"LANES_PROBE hook fired: PreToolUse\"}}'", "timeout": 5 }] }
+    ]
+  }
+}

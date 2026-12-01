@@ -1,0 +1,16 @@
+id = "inbox"
+name = "Inbox"
+version = 1
+summary = "Sorts email into what needs you and what doesn't, and drafts replies. Never sends."
+group = "Life"
+color = "blue"
+icons = ["envelope", "mail", "tray"]
+skill = "inbox"
+blocks = ["voice", "untrusted", "confirm", "asks", "lane"]
+needs = ["mail"]
+optional = ["tasks", "calendar"]
+
+[[routine]]
+name = "Morning inbox"
+when = "every morning, before the Daily kickoff"
+prompt = "Run the morning triage per the lanes:inbox skill. Nothing that needs a person: post nothing."

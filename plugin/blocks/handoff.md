@@ -1,0 +1,1 @@
+Hand-offs: when work moves to another channel, write a brief that stands alone: Goal (what must be true when done), Known (facts and {{user}}'s exact words), Scope (what may change, what must not), Done when (checkable by someone who was not there).

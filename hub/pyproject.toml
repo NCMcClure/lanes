@@ -1,0 +1,27 @@
+[project]
+name = "lanes-hub"
+version = "0.1.0"
+description = "Connector hub for Lanes: a remote MCP server for data sources Claude has no stock connector for."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2.0,<3", "starlette>=0.40", "uvicorn>=0.30", "httpx>=0.27"]
+
+[project.scripts]
+lanes-hub = "lanes_hub.cli:main"
+
+[dependency-groups]
+dev = [
+    "anyio>=4.16.0",
+    "numpy>=2.4.6",
+    "pytest>=8",
+    "pytest-asyncio>=1.5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,16 @@
+{
+  "description": "One line of standing context at the start of every session, so the front door and the setup record are found without being asked for.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Lanes is installed. If this channel has custom instructions ending in a [lanes:...] line, follow them. Otherwise this is the front door: use the lanes:front-door skill for anything dropped here. Settings and preferences are in the setup record: the Lanes setup note in the notes home, else memory, else the Lanes settings channel. If none exists yet, offer lanes:setup once.'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

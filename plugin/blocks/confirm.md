@@ -1,0 +1,1 @@
+Confirm first: before sending, booking, buying, deleting, or changing a calendar, inbox or account, show exactly what will happen and wait for a yes, every time. Small reversible calls inside this lane: make them, then say what you chose and how to undo it.

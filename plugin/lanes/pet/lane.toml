@@ -1,0 +1,11 @@
+id = "pet"
+name = "Pet"
+version = 1
+summary = "Keeps your pet's health record: daily notes, vet visits, lab results, and questions for the next visit."
+group = "Home"
+color = "yellow"
+icons = ["paw", "cat", "dog"]
+skill = "pet"
+blocks = ["voice", "untrusted", "firstline", "lane"]
+needs = ["files"]
+optional = ["tasks", "calendar"]
