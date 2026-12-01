@@ -25,7 +25,25 @@ an interview without its marker going stale, while any change to the fixed part 
 the text is compared with the pack. `split_instructions`, `with_yours` and `verify` implement
 this. The whole text, `Yours:` included, must fit INSTRUCTION_LIMIT, and the fixed part plus
 the marker must leave at least YOURS_MIN characters of it free (`budget` reports packs that
-don't).
+don't; `lint` fails them once the placeholders are filled with SAMPLE_FILL).
+
+The card rules. A lane proposes its instructions on a Duet card and the card refuses text that
+breaks any of these (seen in a real run), so `card_problems` checks them and `card_safe` makes
+the mechanical repairs:
+
+    1. no `<` followed by a letter or `/`
+    2. no invisible code points: format characters (Cf: zero-width joiners and spaces, direction
+       marks, soft hyphen, BOM...), variation selectors, tag characters, enclosing marks such as
+       the keycap, skin-tone modifiers, and control characters other than newline
+    3. no tab characters
+    4. no `]` directly followed by `[` or `:`
+    5. under 2,000 characters in all (INSTRUCTION_LIMIT, counted in UTF-16 units)
+
+Anything compose() produces must also be plain printable ASCII (`generated_problems`, run by
+`lint` on every pack, unfilled and filled), so reactions are written as words, not emoji. A
+person's own `Yours:` lines only need the five rules: names and other languages are fine there.
+A valid marker line never needs a repair. `build` writes the rules for a model to
+references/card-rules.md in each of CARD_SKILLS.
 """
 from __future__ import annotations
 
@@ -43,10 +61,13 @@ PLUGIN_NAME = "lanes"
 # Skills that carry the rendered catalog, and the one that also carries the raw blocks.
 CATALOG_SKILLS = ("setup", "add-lane", "doctor", "lane-start")
 BLOCKS_SKILLS = ("add-lane",)
+# Skills that carry references/card-rules.md, the card rules written for a model.
+CARD_SKILLS = ("lane-start", "tune-lane", "add-lane", "doctor")
 # Budget for one channel's whole instructions. Duet's card tool for changing a channel's own
-# instructions says they hold up to 2,000 characters (docs/duet-capabilities.md, Probe 0.3.0).
+# instructions says they hold up to 2,000 characters (docs/duet-capabilities.md, Probe 0.3.0),
+# and a real run showed the card wants the text under that, so 1,999 at most.
 # Sizes are counted in UTF-16 units, the cautious reading, so an emoji may count as two.
-INSTRUCTION_LIMIT = 2000
+INSTRUCTION_LIMIT = 1999
 # Room the fixed part and the marker must leave free for a lane's own `Yours:` section.
 YOURS_MIN = 250
 YOURS_HEADER = "Yours:"
@@ -58,6 +79,16 @@ TIERS = ("core", "extra")
 DEFAULT_TIER = "extra"
 # The reactions a pack may give a meaning to, in the order they are shown.
 REACTIONS = {"thumbs_up": "👍", "heart": "❤️", "thumbs_down": "👎", "question": "❓", "exclaim": "‼️"}
+# How the channel text names each reaction: the card refuses emoji, the reaction still arrives as one.
+REACTION_WORDS = {"thumbs_up": "thumbs-up", "heart": "heart", "thumbs_down": "thumbs-down",
+                  "question": "question mark", "exclaim": "double exclamation"}
+# Duet's six reaction emoji (base code point, no variation selector) and the word card_safe writes.
+EMOJI_WORDS = {"👍": "thumbs-up", "❤": "heart", "👎": "thumbs-down", "😂": "laughing",
+               "‼": "double exclamation", "❓": "question mark"}
+# Long sample values `lint` fills the placeholders with, to check a pack still fits when filled.
+SAMPLE_FILL = {"user": "Alexandria-Josephine", "tasks": "Microsoft To Do", "notes": "Google Drive, in the Lanes folder"}
+# Non-ASCII characters generated text may use. None so far: the packs need none.
+GENERATED_ALLOWED = frozenset()
 REACTION_PHRASE_MAX = 60
 REACTIONS_DEFAULT_ON = "a post"
 INTERVIEW_MAX = 5
@@ -175,6 +206,135 @@ def yours_room(composed: str) -> int:
     return INSTRUCTION_LIMIT - size(with_yours(composed, "x")) + 1   # "x" stands for one character
 
 
+def fill(text: str, values: dict[str, str] | None = None) -> str:
+    """`text` with its `{{placeholders}}` filled from `values` (SAMPLE_FILL by default)."""
+    values = SAMPLE_FILL if values is None else values
+    return PLACEHOLDER_RE.sub(lambda m: values.get(m.group(0)[2:-2], m.group(0)), text)
+
+
+# Card rule 2: code points that show nothing but the card still refuses. Most come by Unicode
+# category (see _invisible); these few are default-ignorable without being in one.
+_INVISIBLE_EXTRA = frozenset([0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F,
+                              0x3164, 0xFFA0])
+ANGLE_RE = re.compile(r"<(?=[A-Za-z/])")
+ANGLE_PAIR_RE = re.compile(r"</?([A-Za-z][^<>\n]{0,80})>")
+BRACKET_RE = re.compile(r"\](?=[\[:])")
+
+
+def _invisible(ch: str) -> bool:
+    """True for a code point the card refuses because it carries nothing visible (rule 2)."""
+    o, cat = ord(ch), unicodedata.category(ch)
+    if ch in "\n\t":
+        return False   # newline is fine; a tab has its own rule
+    return (cat in ("Cf", "Cc", "Me", "Zl", "Zp")            # format, control, enclosing (keycap), separators
+            or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF   # variation selectors
+            or 0xE0000 <= o <= 0xE007F                         # tag characters
+            or 0x1F3FB <= o <= 0x1F3FF                         # skin-tone modifiers
+            or o in _INVISIBLE_EXTRA)
+
+
+def _line(text: str, at: int) -> int:
+    return text.count("\n", 0, at) + 1
+
+
+def _near(text: str, at: int, width: int = 12) -> str:
+    """A short visible snippet of the line around position `at`, invisible characters left out."""
+    start = text.rfind("\n", 0, at) + 1
+    end = text.find("\n", at)
+    end = len(text) if end < 0 else end
+    snippet = text[max(start, at - width):min(end, at + width + 1)]
+    return "".join(" " if c == "\t" else c for c in snippet if not _invisible(c)).strip()
+
+
+def _more(n: int) -> str:
+    return f" (and {n - 1} more)" if n > 1 else ""
+
+
+def _code(ch: str) -> str:
+    return f"U+{ord(ch):04X} {unicodedata.name(ch, 'control character')}"
+
+
+def card_problems(text: str) -> list[str]:
+    """One plain sentence per card rule `text` breaks, naming the first offending spot and its line.
+
+    These are the rules the instructions card refuses text on (module docstring). Ordinary letters
+    of any language and plain emoji pass; `generated_problems` is the stricter check for text
+    compose() produces.
+    """
+    problems = []
+    hits = list(ANGLE_RE.finditer(text))
+    if hits:
+        at = hits[0].start()
+        word = re.match(r"</?[^\s<>]{0,30}>?", text[at:]).group(0)
+        problems.append(f"Line {_line(text, at)}: `{word}` puts `<` right before a letter or `/`{_more(len(hits))}; "
+                        "write `{words}` instead of `<words>`, or put a space after the `<`.")
+    found = [(i, c) for i, c in enumerate(text) if _invisible(c)]
+    if found:
+        i, c = found[0]
+        kinds = list(dict.fromkeys(_code(ch) for _, ch in found))
+        shown = ", ".join(kinds[:3]) + (f" and {len(kinds) - 3} other kind(s)" if len(kinds) > 3 else "")
+        problems.append(f"Line {_line(text, i)}: near `{_near(text, i)}` there are invisible characters the card "
+                        f"refuses ({shown}; {len(found)} in all); remove them, and write an emoji as a word.")
+    tabs = [i for i, c in enumerate(text) if c == "\t"]
+    if tabs:
+        problems.append(f"Line {_line(text, tabs[0])}: a tab near `{_near(text, tabs[0])}`{_more(len(tabs))}; "
+                        "use a space instead.")
+    hits = list(BRACKET_RE.finditer(text))
+    if hits:
+        at = hits[0].start()
+        problems.append(f"Line {_line(text, at)}: `{text[at:at + 2]}` near `{_near(text, at)}`{_more(len(hits))}; "
+                        "put a space between the `]` and what follows it.")
+    n = size(text)
+    if n > INSTRUCTION_LIMIT:
+        problems.append(f"The text is {n} characters, over the {INSTRUCTION_LIMIT} limit (it must stay under 2,000): "
+                        f"cut {n - INSTRUCTION_LIMIT}, starting with the `{YOURS_HEADER}` lines.")
+    return problems
+
+
+def generated_problems(text: str) -> list[str]:
+    """card_problems, plus one sentence when `text` holds anything but printable ASCII and newlines.
+
+    For text compose() produces (blocks, pack bodies, reaction phrases), which `lint` holds to
+    this; a person's own `Yours:` lines only need card_problems.
+    """
+    problems = card_problems(text)
+    odd = [(i, c) for i, c in enumerate(text)
+           if not (c == "\n" or " " <= c <= "~" or c in GENERATED_ALLOWED or _invisible(c) or c == "\t")]
+    if odd:
+        i, c = odd[0]
+        kinds = list(dict.fromkeys(f"`{ch}` ({_code(ch)})" for _, ch in odd))
+        problems.append(f"Line {_line(text, i)}: near `{_near(text, i)}` there is non-ASCII text "
+                        f"({', '.join(kinds[:3])}{'...' if len(kinds) > 3 else ''}); generated text must be plain ASCII, "
+                        "so write a word or an ASCII character instead.")
+    return problems
+
+
+def _emoji_word(m: re.Match) -> str:
+    text, word = m.string, EMOJI_WORDS[m.group(1)]
+    before = " " if m.start() > 0 and text[m.start() - 1].isalnum() else ""
+    after = " " if m.end() < len(text) and text[m.end()].isalnum() else ""
+    return f"{before}{word}{after}"
+
+
+EMOJI_RE = re.compile("(" + "|".join(map(re.escape, EMOJI_WORDS)) + ")")
+
+
+def card_safe(text: str) -> str:
+    """`text` with the card rules' mechanical repairs made; never shortened, never reworded.
+
+    Line endings become LF, tabs single spaces, invisible characters go, Duet's six reaction emoji
+    become their words, `<words>` and `</words>` become `{words}` (any other `<` before a letter or
+    `/` gets a space after it), and `][` or `]:` get a space between. Length is left alone: only a
+    person or a model can decide what to cut. Running it twice changes nothing more.
+    """
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    text = "".join(c for c in text if not _invisible(c))
+    text = EMOJI_RE.sub(_emoji_word, text)
+    text = ANGLE_PAIR_RE.sub(r"{\1}", text)
+    text = ANGLE_RE.sub("< ", text)
+    return BRACKET_RE.sub("] ", text)
+
+
 def _lower_first(phrase: str) -> str:
     if len(phrase) > 1 and phrase[:2].isupper():
         return phrase   # starts with an acronym
@@ -182,9 +342,12 @@ def _lower_first(phrase: str) -> str:
 
 
 def render_reactions(pack: dict, block: str) -> str:
-    """The reactions paragraph: what each reaction means in this lane, then the block's rules."""
+    """The reactions paragraph: what each reaction means in this lane, then the block's rules.
+
+    Each reaction is named in words (REACTION_WORDS), since the card refuses emoji.
+    """
     table = pack.get("reactions") or {}
-    pairs = [f"{emoji} {_lower_first(table[key].strip().rstrip('.'))}" for key, emoji in REACTIONS.items() if key in table]
+    pairs = [f"{REACTION_WORDS[key]}: {_lower_first(table[key].strip().rstrip('.'))}" for key in REACTIONS if key in table]
     if not pairs:
         return block
     on = table.get("on", REACTIONS_DEFAULT_ON)
@@ -317,6 +480,14 @@ def render_lane(pack: dict, blocks: dict[str, str], vocab: dict[str, dict]) -> s
         for q in interview:
             key = f" (`{q['key']}`)" if q.get("key") else ""
             lines.append(f"- **Ask{key}:** {q['ask']} **Default:** {q['default']}")
+    reactions = pack.get("reactions") or {}
+    if any(k in REACTIONS for k in reactions):
+        lines += ["", "## Reactions", "",
+                  f"On {reactions.get('on', REACTIONS_DEFAULT_ON)}. The channel text names each reaction in words; "
+                  "it arrives as the emoji.", ""]
+        for key, emoji in REACTIONS.items():
+            if key in reactions:
+                lines.append(f"- {emoji} **{REACTION_WORDS[key]}:** {reactions[key]}")
     pages = pack.get("page", [])
     if pages:
         pg = pages[0]
@@ -333,7 +504,9 @@ def render_lane(pack: dict, blocks: dict[str, str], vocab: dict[str, dict]) -> s
         "channel's instructions card, marker line included, and the person presses Update; hand it over in a code block "
         "to paste only when no such card exists. No agent can set another channel's instructions. "
         f"Personal lines go in a section that starts with a line `{YOURS_HEADER}`, just above the marker; "
-        "never change the text above that line.",
+        "never change the text above that line. The card refuses text with `<` before a letter, emoji or other "
+        f"invisible characters, tabs, `][` or `]:`, or {INSTRUCTION_LIMIT + 1:,} characters or more, so keep the "
+        "personal lines to the same rules.",
         "",
         "```text",
         composed,
@@ -343,8 +516,8 @@ def render_lane(pack: dict, blocks: dict[str, str], vocab: dict[str, dict]) -> s
         "",
         f"- **Current marker:** `{mark}`",
         f"- **Fixed part:** everything above the marker in the block above, {size(fixed)} characters with placeholders unfilled",
-        f"- **Room for `{YOURS_HEADER}`:** {yours_room(composed)} characters of the {INSTRUCTION_LIMIT:,} "
-        "(placeholders filled in use some of it)",
+        f"- **Room for `{YOURS_HEADER}`:** {yours_room(composed)} characters of the {INSTRUCTION_LIMIT:,} the card "
+        "allows (under 2,000; placeholders filled in use some of it)",
         "",
     ]
     return "\n".join(lines)
@@ -383,6 +556,61 @@ def render_blocks(blocks: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def render_card_rules() -> str:
+    """references/card-rules.md: the card rules and card_safe's repairs, written for a model."""
+    shown = {"❤": "❤️", "‼": "‼️"}   # as they usually arrive, with U+FE0F
+    words = ", ".join(f"{shown.get(emoji, emoji)} {word}" for emoji, word in EMOJI_WORDS.items())
+    return "\n".join([
+        GENERATED,
+        "# Card rules",
+        "",
+        "Read this before you post a channel's instructions on a card (`propose_channel_instructions`). The card "
+        "refuses text that breaks any of these rules, and then the person has to paste it by hand.",
+        "",
+        "## The five rules",
+        "",
+        "1. No `<` right before a letter or `/`. A placeholder like `<what to do>` breaks it.",
+        "2. No emoji or other characters with invisible parts: variation selectors (U+FE0F, U+FE0E), zero-width "
+        "joiners and spaces, direction marks, soft hyphens, and other control or format characters. Most emoji "
+        "carry one of these.",
+        "3. No tab characters.",
+        "4. No `]` right before `[` or `:`.",
+        f"5. The whole text, marker line included, under 2,000 characters ({INSTRUCTION_LIMIT:,} at most).",
+        "",
+        "## Before you post",
+        "",
+        "Check the whole text against each rule, one rule at a time. The text from a lane's reference file already "
+        f"follows them, so look hardest at what you added: the filled-in placeholders and the `{YOURS_HEADER}` lines. "
+        "Count the characters last, after any repair.",
+        "",
+        "## Repairs to make without asking",
+        "",
+        "These change no meaning:",
+        "",
+        "- `<words>` or `</words>` becomes `{words}`. Any other `<` before a letter or `/` gets a space after it.",
+        "- A tab becomes one space.",
+        "- Remove invisible characters.",
+        f"- Write each reaction emoji as its word: {words}.",
+        "- Any other emoji is safest as a word too.",
+        "- `][` becomes `] [`, and `]:` becomes `] :`.",
+        "",
+        "Never change the marker line (the last line, starting `[lanes:`). It already follows the rules.",
+        "",
+        "## When it is too long",
+        "",
+        f"Shorten the `{YOURS_HEADER}` lines first: merge them, cut words, then drop the least important one. "
+        f"Never shorten the fixed part above `{YOURS_HEADER}`, and never touch the last line. If it still does not "
+        "fit, drop the least important personal line and tell the person in one line which one went.",
+        "",
+        "## If the card still refuses",
+        "",
+        "Change one thing and try again, at most three tries. When a try works, add one line under `Card notes` in "
+        "the setup record saying what had to change, so later lanes avoid it. After the third refusal, hand the "
+        "text over in a code block to paste instead.",
+        "",
+    ])
+
+
 def outputs(plugin: Path) -> dict[Path, str]:
     """Every generated file and its expected content."""
     blocks, vocab, packs = load_blocks(plugin), load_vocab(plugin), load_packs(plugin)
@@ -396,6 +624,8 @@ def outputs(plugin: Path) -> dict[Path, str]:
             out[ref / "lanes" / f"{p['id']}.md"] = render_lane(p, blocks, vocab)
     for skill in BLOCKS_SKILLS:
         out[plugin / "skills" / skill / "references" / "blocks.md"] = render_blocks(blocks)
+    for skill in CARD_SKILLS:
+        out[plugin / "skills" / skill / "references" / "card-rules.md"] = render_card_rules()
     return out
 
 
@@ -498,6 +728,24 @@ def lint_extras(pack: dict) -> list[str]:
     return problems
 
 
+def lint_card(pid: str, composed: str) -> list[str]:
+    """The card rules on a composed pack, placeholders unfilled and filled with SAMPLE_FILL.
+
+    Generated text must be plain ASCII (generated_problems), and once filled it must still leave
+    YOURS_MIN characters for the `Yours:` lines.
+    """
+    problems = [f"{pid}: {p}" for p in generated_problems(composed)]
+    filled = fill(composed)
+    problems += [f"{pid} (filled with sample values): {p}" for p in generated_problems(filled)
+                 if f"{pid}: {p}" not in problems]
+    room = yours_room(filled)
+    if room < YOURS_MIN:
+        problems.append(f"{pid}: filled with sample values the fixed part and marker are {size(filled)} of "
+                        f"{INSTRUCTION_LIMIT} chars, leaving {room} for {YOURS_HEADER} (wants {YOURS_MIN}): "
+                        f"cut {YOURS_MIN - room} from the pack")
+    return problems
+
+
 def lint(plugin: Path) -> list[str]:
     problems = []
     blocks, vocab = load_blocks(plugin), load_vocab(plugin)
@@ -532,12 +780,13 @@ def lint(plugin: Path) -> list[str]:
         except LaneError as e:
             problems.append(str(e))
             continue
-        if size(text) > INSTRUCTION_LIMIT:
-            problems.append(f"{pid}: instructions are {size(text)} chars, over the {INSTRUCTION_LIMIT} budget")
+        problems += lint_card(pid, text)
         if YOURS_HEADER in text.split("\n"):
             problems.append(f"{pid}: a line is exactly `{YOURS_HEADER}`, which only a lane's personal section may use")
         for ph in set(re.findall(r"\{\{(\w+)\}\}", text)) - PLACEHOLDERS:
             problems.append(f"{pid}: unknown placeholder {{{{{ph}}}}}")
+    for name, text in blocks.items():   # every block, also those no pack uses yet
+        problems += [f"blocks/{name}.md: {p}" for p in generated_problems(text)]
     terms = privacy_scan.load_terms()
     for path in sorted(plugin.rglob("*")):
         if not path.is_file() or path.suffix not in {".md", ".toml", ".json"}:
@@ -566,7 +815,10 @@ def lint_vocabulary(plugin: Path) -> list[str]:
 
 
 def lint_budget(plugin: Path) -> list[str]:
-    """Packs whose fixed part and marker leave less than YOURS_MIN characters for `Yours:`."""
+    """Packs whose fixed part and marker leave less than YOURS_MIN characters for `Yours:`.
+
+    Measured unfilled and filled with SAMPLE_FILL; `lint` fails the filled case, this reports both.
+    """
     blocks, problems = load_blocks(plugin), []
     for pack in load_packs(plugin):
         try:
@@ -574,10 +826,11 @@ def lint_budget(plugin: Path) -> list[str]:
         except (LaneError, KeyError) as e:
             problems.append(f"{pack.get('id', pack['_dir'].name)}: cannot compose ({e})")
             continue
-        room = yours_room(composed)
-        if room < YOURS_MIN:
+        room, filled_room = yours_room(composed), yours_room(fill(composed))
+        if min(room, filled_room) < YOURS_MIN:
             problems.append(f"{pack['id']}: fixed part and marker are {size(composed)} of {INSTRUCTION_LIMIT} chars, "
-                            f"leaving {room} for {YOURS_HEADER} (wants {YOURS_MIN})")
+                            f"leaving {room} for {YOURS_HEADER} ({filled_room} filled with sample values; "
+                            f"wants {YOURS_MIN})")
     return problems
 
 

@@ -30,6 +30,8 @@ What it holds, in plain headed sections:
   below). A lane removes its own brief once it has used it.
 - **Suggestions:** lane ideas from discovery that they didn't take yet, one line each, so
   `add-lane` can offer them later. Only the suggestion, never what it was based on.
+- **Card notes:** one line each time an instructions card was refused and a rewording got it
+  through ("their app name has an emoji: write it in letters"), so later lanes avoid it.
 - **How to work with me:** anything they said about how they like to be helped. Lanes add to it
   when they state a lasting preference.
 

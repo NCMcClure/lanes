@@ -23,7 +23,7 @@ Ask these when the lane starts, one at a time. A yes or a skip means the default
 
 ## Instructions
 
-Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line.
+Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line. The card refuses text with `<` before a letter, emoji or other invisible characters, tabs, `][` or `]:`, or 2,000 characters or more, so keep the personal lines to the same rules.
 
 ```text
 You keep the health record for {{user}}'s pet in this channel: what they report day to day, vet visits, lab results, medication and diet, and questions for the next visit. The record lives in {{notes}}.
@@ -51,4 +51,4 @@ How: follow the `lanes:pet` skill.
 
 - **Current marker:** `[lanes:pet v1 cdb2e7a6]`
 - **Fixed part:** everything above the marker in the block above, 1322 characters with placeholders unfilled
-- **Room for `Yours:`:** 644 characters of the 2,000 (placeholders filled in use some of it)
+- **Room for `Yours:`:** 643 characters of the 1,999 the card allows (under 2,000; placeholders filled in use some of it)

@@ -1,5 +1,5 @@
-"""History: what the person has read and watched, from their browser and (if they link them) their
-YouTube and Reddit accounts.
+"""History: what the person has read and watched, from their browser, their YouTube account if
+they link it, and the Reddit posts the Library lane reads for them.
 
 Browser visits are pushed by the companion, which decides what leaves the computer (it drops
 excluded sites and strips the part of an address after '?' for most sites). The companion can also
@@ -7,40 +7,39 @@ read a Google Takeout file of the person's YouTube watch history and push it the
 with the source "takeout:youtube"; those rows are watches, not browser visits. The hub keeps
 visits for about 400 days.
 
-YouTube and Reddit are fetched by the hub itself, through each service's own sign-in, once the
-person links them on the hub's /account page (the row there leads to /link/history/accounts,
-which has a button per service). Exactly what is fetched and kept:
+YouTube is fetched by the hub itself, through Google's sign-in, once the person links it on the
+hub's /account page (the row there leads to /link/history/accounts). Exactly what is fetched and
+kept (scope youtube.readonly, read only):
+    - videos the person liked: title, channel name, address
+    - their own playlists: each playlist's title, and the titles, channel names and addresses
+      of up to 50 videos in each of up to 25 playlists, with when each was added
+    - the channels they subscribe to: channel name, address, when they subscribed
+YouTube's API has no watch history; that only comes from a Takeout file, through the companion.
+YouTube does not say when something was liked. Likes found on later syncs are dated when the hub
+first saw them; the backlog found on the first syncs after linking is dated when the video was
+published, and each item says which kind of date it has.
 
-    YouTube (Google sign-in, scope youtube.readonly, read only):
-        - videos the person liked: title, channel name, address
-        - their own playlists: each playlist's title, and the titles, channel names and addresses
-          of up to 50 videos in each of up to 25 playlists, with when each was added
-        - the channels they subscribe to: channel name, address, when they subscribed
-      YouTube's API has no watch history; that only comes from a Takeout file, through the companion.
-    Reddit (Reddit sign-in, scopes `history identity`):
-        - posts and comments the person saved, and posts they upvoted: the title (for a comment,
-          the title of the thread it is in), the subreddit and the address. Authors' usernames and
-          the text of posts and comments are not kept. The person's own username is kept with the
-          sign-in, since Reddit's addresses for these lists need it.
+Reddit is not fetched by the hub. The person signs in to Reddit themselves in Duet's own browser,
+the Library lane reads their saved and upvoted pages there, and files what it read with
+history_add_items (kinds in BROWSER_KINDS). Because that text comes from a model reading a web
+page, the tool keeps only a title, an address it rebuilds from the post or comment id, and the
+subreddit taken from that address; an author's name, a post's text or a comment's text has no
+field to land in. Items filed this way, and those kept by the Reddit sign-in the hub used to have,
+are found by the same recall tools. A Reddit sign-in stored by that older version (the
+"reddit_token" doc, and the "reddit" part of the "accounts" doc) is never read again; the
+/account page's delete action removes it with everything else.
 
-Neither service says when something was liked, saved or upvoted. Items found on later syncs are
-dated when the hub first saw them; the backlog found on the first syncs after linking is dated
-when the video or post was published, and each item says which kind of date it has.
-
-The sign-in tokens are kept with ctx.put, so they are encrypted at rest, and are never logged or
-returned by a tool. Unlinking forgets them and asks the service to revoke them; what was fetched
-stays until the person uses the /account page's delete action for this source (which removes
-visits, these items and the tokens together).
+The YouTube sign-in tokens are kept with ctx.put, so they are encrypted at rest, and are never
+logged or returned by a tool. Unlinking forgets them and asks Google to revoke them; what was
+fetched stays until the person uses the /account page's delete action for this source (which
+removes visits, these items and the tokens together).
 
 Hosts set LANES_GOOGLE_CLIENT_ID / LANES_GOOGLE_CLIENT_SECRET (a Google Cloud OAuth client of type
 "Web application" with <hub address>/link/history/youtube as an authorized redirect address and the
-YouTube Data API v3 enabled) and LANES_REDDIT_CLIENT_ID / LANES_REDDIT_CLIENT_SECRET (a Reddit app
-of type "web app" with <hub address>/link/history/reddit as its redirect address; the places source
-uses the same app). LANES_REDDIT_USERNAME, the username of whoever registered the Reddit app, goes
-into the User-Agent Reddit asks for.
+YouTube Data API v3 enabled). Nothing needs setting for Reddit.
 
-There is no scheduler: accounts sync when a history tool is called and the last sync is older than
-SYNC_EVERY, or on history_sync_accounts. One sync per person at a time, each bounded in time and
+There is no scheduler: YouTube syncs when a history tool is called and the last sync is older than
+its `every` in SERVICES, or on history_sync_accounts. One sync per person at a time, each bounded in time and
 in pages; whatever is left is picked up next time. A failure never stops recall of what is kept.
 """
 from __future__ import annotations
@@ -50,7 +49,8 @@ import html
 import json
 import re
 import time
-from datetime import datetime
+import unicodedata
+from datetime import datetime, timezone
 from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
@@ -72,11 +72,72 @@ create index if not exists activity_by_time on activity(user, ts);
 connector = Connector("history", "Browsing history", lane="library", schema=SCHEMA, about=(
     "Helps you find pages you read or watched: the app on your computer sends the hub the addresses, titles and times "
     "from your browser (and, if you add one, a YouTube watch-history file from Google Takeout), kept for about a year; "
-    "if you link YouTube or Reddit, the hub also keeps the titles and addresses of videos you liked, your playlists and "
-    "subscriptions, and the posts you saved or upvoted, without other people's usernames."))
+    "if you link YouTube, the hub also keeps the titles and addresses of videos you liked, your playlists and "
+    "subscriptions; and the Library lane can file the titles, addresses and subreddits of Reddit posts you saved or "
+    "upvoted, read in Claude's browser, without anyone's username or what the posts say."))
 KEEP_DAYS = 400
 DAY = 86400
 TAKEOUT_PREFIX = "takeout:"
+
+
+# ---------------------------------------------------------------- items a lane reads in Duet's browser
+class _Refused(Exception):
+    """One item a lane sent is not kept; the message says why, in plain words."""
+
+
+REDDIT_HOSTS = ("reddit.com", "www.reddit.com", "old.reddit.com")
+_SUB = r"[A-Za-z0-9_]{2,21}"
+_ID = r"[A-Za-z0-9]{1,12}"
+# /r/<sub>/comments/<post>[/<slug>[/<comment>]] (new Reddit's /comment/<comment> fits the same shape), the
+# same without /r/<sub>, and /user/<name>/comments/<post>/... (a post on a profile), which loses the name.
+_REDDIT_PATH = re.compile(rf"/(?:r/(?P<sub>{_SUB})/|(?:user|u)/[\w-]{{1,40}}/)?comments/(?P<post>{_ID})"
+                          rf"(?:/(?P<slug>[^/]{{0,300}})(?:/(?P<comment>{_ID}))?)?/?")
+
+
+def _reddit_address(url: str, context: str) -> tuple[str, str, str]:
+    """(item key, canonical address, subreddit) for a post or comment on Reddit, or _Refused.
+
+    One post read from www, old or the bare domain, with or without its slug, query or fragment,
+    comes out as one key and one address, so reading it twice files it once. The keys are Reddit's
+    own ids (t3_ for a post, t1_ for a comment), the same ones the hub's older Reddit sign-in kept,
+    so those rows are recognised too. The address is rebuilt from the ids alone, so nothing else
+    in what was sent reaches the database, and a post on someone's profile is filed under
+    /comments/<id>/ (Reddit finds it from that), which names no one."""
+    if not url.lower().startswith("https://"):
+        raise _Refused("not an https address")
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        raise _Refused("not a valid address") from None
+    host = (parts.hostname or "").lower()
+    if host not in REDDIT_HOSTS or parts.username or parts.password or port not in (None, 443):
+        raise _Refused("not on reddit.com")
+    m = _REDDIT_PATH.fullmatch(parts.path)
+    if not m:
+        raise _Refused("not the address of a Reddit post or comment")
+    sub, post, comment = m.group("sub") or "", m.group("post").lower(), (m.group("comment") or "").lower()
+    if sub.lower().startswith("u_"):          # a profile's own subreddit is named after the person
+        sub = ""
+    if not sub:                               # none in the address: a plain subreddit name from the caller will do
+        given = context.strip().removeprefix("/").removeprefix("r/")
+        sub = given if re.fullmatch(_SUB, given) and not given.lower().startswith("u_") else ""
+    base = f"https://www.reddit.com/r/{sub}/comments/{post}/" if sub else f"https://www.reddit.com/comments/{post}/"
+    where = f"r/{sub}" if sub else ""
+    if comment:
+        return f"t1_{comment}", f"{base}comment/{comment}/", where
+    return f"t3_{post}", base, where
+
+
+# kind: (how it is described, address check). Another kind a lane reads in Duet's browser is one more line here.
+BROWSER_KINDS = {
+    "reddit-saved": ("saved on Reddit", _reddit_address),
+    "reddit-upvoted": ("upvoted on Reddit", _reddit_address),
+}
+ADD_MAX = 100            # items in one history_add_items call
+KIND_MAX = 2000          # items of one browser-read kind kept per person; past it, the oldest-dated go
+TITLE_MAX = 200
+EARLIEST = datetime(2005, 1, 1, tzinfo=timezone.utc).timestamp()   # a `when` before this is a mistake
 
 # ---------------------------------------------------------------- kinds
 KINDS = {
@@ -85,13 +146,13 @@ KINDS = {
     "youtube-like": "liked on YouTube",
     "youtube-playlist": "in one of their YouTube playlists",
     "youtube-subscription": "a YouTube channel they subscribe to",
-    "reddit-saved": "saved on Reddit",
-    "reddit-upvoted": "upvoted on Reddit",
+    **{kind: how for kind, (how, _check) in BROWSER_KINDS.items()},
 }
 VISIT_KINDS = ("browser", "youtube-watch")      # rows of the visits table; the rest live in activity
 DATED = {"posted": "when it was posted (Reddit does not say when they saved or upvoted it)",
          "published": "when the video was published (YouTube does not say when they liked it)",
-         "seen": "when the hub first noticed it, within a few hours of it happening"}
+         "seen": "when the hub first noticed it: within a few hours for YouTube, and for Reddit when the Library "
+                 "lane read it in their browser"}
 # Every item, from either table, with its kind. Both branches filter on user.
 ITEMS = ("with items(kind, url, host, title, context, ts, dated) as ("
          f"select case when source like '{TAKEOUT_PREFIX}%' then 'youtube-watch' else 'browser' end, url, host, title, '', "
@@ -163,27 +224,19 @@ SERVICES = {
     "youtube": {"title": "YouTube", "keys": ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"), "every": 6 * 3600,
                 "kinds": ("youtube-like", "youtube-playlist", "youtube-subscription"),
                 "missing": "the hub's owner has not set up Google sign-in (LANES_GOOGLE_CLIENT_ID and LANES_GOOGLE_CLIENT_SECRET)"},
-    "reddit": {"title": "Reddit", "keys": ("REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"), "every": 3 * 3600,
-               "kinds": ("reddit-saved", "reddit-upvoted"),
-               "missing": "the hub's owner has not set up a Reddit app (LANES_REDDIT_CLIENT_ID and LANES_REDDIT_CLIENT_SECRET)"},
 }
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
 YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 YOUTUBE_API = "https://www.googleapis.com/youtube/v3"
-REDDIT_AUTH = "https://www.reddit.com/api/v1/authorize"
-REDDIT_TOKEN = "https://www.reddit.com/api/v1/access_token"
-REDDIT_REVOKE = "https://www.reddit.com/api/v1/revoke_token"
-REDDIT_API = "https://oauth.reddit.com"
-REDDIT_SCOPE = "history identity"
 
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 TRANSPORT: httpx.AsyncBaseTransport | None = None   # tests put a fake service here
 LAZY_BUDGET = 6.0         # seconds a history tool may spend syncing before it answers
 NOW_BUDGET = 20.0         # and history_sync_accounts
-MAX_PAGES = 5             # pages per list per sync (Reddit 100 an item, YouTube 50)
-MAX_BACKLOG = 1000        # neither service lists further back than this
+MAX_PAGES = 5             # pages per list per sync (50 items a page)
+MAX_BACKLOG = 1000        # YouTube lists no further back than this
 MAX_PLAYLISTS = 25
 MAX_SUB_PAGES = 4
 RETRY_PARTIAL = 300       # a sync cut short by its time budget carries on after this long
@@ -207,17 +260,14 @@ def _redirect(config, service: str) -> str:
     return f"{config.public_url}/link/history/{service}"
 
 
-def _agent(config) -> str:
-    """The User-Agent Reddit asks for: <platform>:<app ID>:<version> (by /u/<developer>)."""
-    who = re.sub(r"[^\w-]", "", config.settings.get("REDDIT_USERNAME", ""))[:40]
-    return f"web:lanes-hub-history:0.1 (by /u/{who})" if who else "web:lanes-hub-history:0.1 (self-hosted connector hub)"
+AGENT = "lanes-hub-history/0.2 (self-hosted connector hub)"
 
 
 async def _send(config, method: str, url: str, *, token: str = "", basic: tuple[str, str] | None = None,
                 data: dict | None = None, params: dict | None = None) -> httpx.Response:
     """One request to a fixed service address. Redirects are never followed, so the bearer token
     cannot be carried to another host."""
-    headers = {"User-Agent": _agent(config), "Accept": "application/json"}
+    headers = {"User-Agent": AGENT, "Accept": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False, transport=TRANSPORT) as client:
@@ -228,10 +278,7 @@ async def _token_request(service: str, config, form: dict) -> dict:
     """The service's token endpoint: a new code or a refresh. _Revoked when the grant is refused."""
     cid, secret = (config.settings[k] for k in SERVICES[service]["keys"])
     try:
-        if service == "reddit":
-            r = await _send(config, "POST", REDDIT_TOKEN, basic=(cid, secret), data=form)
-        else:
-            r = await _send(config, "POST", GOOGLE_TOKEN, data={**form, "client_id": cid, "client_secret": secret})
+        r = await _send(config, "POST", GOOGLE_TOKEN, data={**form, "client_id": cid, "client_secret": secret})
     except httpx.HTTPError as e:
         raise ToolError(f"could not reach {SERVICES[service]['title']} ({type(e).__name__})") from None
     if r.status_code in (400, 401):
@@ -239,7 +286,7 @@ async def _token_request(service: str, config, form: dict) -> dict:
     if r.status_code != 200:
         raise ToolError(f"{SERVICES[service]['title']} answered {r.status_code}")
     d = r.json()
-    if "error" in d or not d.get("access_token"):   # Reddit can answer 200 with {"error": "invalid_grant"}
+    if "error" in d or not d.get("access_token"):
         raise _Revoked()
     return d
 
@@ -247,12 +294,7 @@ async def _token_request(service: str, config, form: dict) -> dict:
 async def _revoke(service: str, config, tok: dict) -> None:
     """Ask the service to end the sign-in. Best effort: forgetting the tokens is what matters."""
     try:
-        if service == "reddit":
-            cid, secret = (config.settings[k] for k in SERVICES[service]["keys"])
-            await _send(config, "POST", REDDIT_REVOKE, basic=(cid, secret),
-                        data={"token": tok.get("refresh", ""), "token_type_hint": "refresh_token"})
-        else:
-            await _send(config, "POST", GOOGLE_REVOKE, data={"token": tok.get("refresh") or tok.get("access", "")})
+        await _send(config, "POST", GOOGLE_REVOKE, data={"token": tok.get("refresh") or tok.get("access", "")})
     except (httpx.HTTPError, KeyError):
         pass
 
@@ -283,24 +325,15 @@ async def _get(ctx: Ctx, service: str, url: str, params: dict) -> dict:
         break
     if r.status_code == 401:
         raise _Revoked()
-    remaining, reset = r.headers.get("x-ratelimit-remaining"), r.headers.get("x-ratelimit-reset")
-    if r.status_code == 429 or (remaining is not None and _num(remaining) < 5):
-        _pause[(ctx.user, service)] = time.time() + max(60.0, _num(reset or "60"))
-        if r.status_code == 429:
-            raise _Later()
+    if r.status_code == 429:
+        _pause[(ctx.user, service)] = time.time() + 60
+        raise _Later()
     if r.status_code == 403 and service == "youtube" and "quota" in r.text.lower():
         _pause[(ctx.user, service)] = time.time() + 6 * 3600
         raise _Later()
     if r.status_code != 200:
         raise ToolError(f"{SERVICES[service]['title']} answered {r.status_code}")
     return r.json()
-
-
-def _num(text: str) -> float:
-    try:
-        return float(text)
-    except ValueError:
-        return 0.0
 
 
 def _iso(text: str) -> float:
@@ -369,31 +402,6 @@ async def _listing(ctx: Ctx, state: dict, kind: str, fetch, deadline: float, bac
     return added
 
 
-def _reddit_row(child: dict) -> dict | None:
-    d = child.get("data") or {}
-    if child.get("kind") not in ("t1", "t3") or not d.get("name") or not str(d.get("permalink", "")).startswith("/"):
-        return None
-    title = d.get("title") if child["kind"] == "t3" else f"Comment in: {d.get('link_title', '')}"
-    # The author, the post's text and the comment's text are left behind on purpose.
-    return {"item": d["name"], "url": "https://www.reddit.com" + d["permalink"], "title": title,
-            "context": f"r/{d.get('subreddit', '')}", "posted": float(d.get("created_utc") or time.time())}
-
-
-async def _sync_reddit(ctx: Ctx, state: dict, deadline: float) -> dict:
-    name = quote((ctx.get("reddit_token") or {}).get("name", ""))
-    if not name:
-        raise _Revoked()
-    out = {}
-    for kind, path in (("reddit-saved", "saved"), ("reddit-upvoted", "upvoted")):
-        async def fetch(after, path=path):
-            d = await _get(ctx, "reddit", f"{REDDIT_API}/user/{name}/{path}",
-                           {"limit": 100, "raw_json": 1, **({"after": after} if after else {})})
-            data = d.get("data") or {}
-            return [r for c in data.get("children", []) if (r := _reddit_row(c))], data.get("after")
-        out[kind] = await _listing(ctx, state, kind, fetch, deadline, "posted")
-    return out
-
-
 def _video(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={quote(video_id)}"
 
@@ -451,7 +459,7 @@ async def _sync_youtube(ctx: Ctx, state: dict, deadline: float) -> dict:
     return out
 
 
-SYNCERS = {"youtube": _sync_youtube, "reddit": _sync_reddit}
+SYNCERS = {"youtube": _sync_youtube}
 
 
 async def _sync_accounts(ctx: Ctx, force: bool, budget: float) -> dict:
@@ -524,11 +532,20 @@ def _accounts_status(ctx: Ctx) -> dict:
     return out
 
 
+def _reddit_status(ctx: Ctx, kinds: dict) -> dict:
+    added = ctx.get("browser_added") or {}
+    last = max((added.get(k, 0) for k in BROWSER_KINDS if k.startswith("reddit-")), default=0)
+    return {"saved": kinds.get("reddit-saved", 0), "upvoted": kinds.get("reddit-upvoted", 0),
+            "last_added": _when(last) if last else None,
+            "note": "Reddit items arrive when the Library lane reads the person's saved and upvoted pages in Duet's "
+                    "browser and files them with history_add_items; the hub does not fetch Reddit itself."}
+
+
 # ---------------------------------------------------------------- tools
 @connector.tool(READ, "Whether history is connected: the person's computer (browsers, and a YouTube watch-history file "
-                      "from Google Takeout if they added one) and their linked YouTube and Reddit accounts. Gives how "
-                      "many items the hub holds of each kind, when each last synced, and anything that needs the "
-                      "person's attention, such as an account to link again.")
+                      "from Google Takeout if they added one), their linked YouTube account, and the Reddit posts the "
+                      "Library lane has filed. Gives how many items the hub holds of each kind, when each last synced "
+                      "or was added, and anything that needs the person's attention, such as YouTube to link again.")
 async def status(ctx: Ctx) -> dict:
     await _lazy(ctx)
     rows = ctx.sql("select source, count(*), min(ts), max(ts) from visits where user=? group by source", (ctx.user,))
@@ -537,7 +554,117 @@ async def status(ctx: Ctx) -> dict:
     return {"connected": bool(sync_info), "last_sync": _when(sync_info["at"]) if sync_info else None,
             "sources": [{"source": s, "visits": n, "from": _when(a), "to": _when(b)} for s, n, a, b in rows],
             "kinds": {k: kinds[k] for k in KINDS if k in kinds}, "accounts": _accounts_status(ctx),
-            "link_page": _link_page(ctx.config)}
+            "reddit": _reddit_status(ctx, kinds), "link_page": _link_page(ctx.config)}
+
+
+def _plain(value, cap: int) -> str:
+    """Text with control and formatting characters taken out and whitespace folded, cut to `cap`."""
+    text = "".join(" " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c for c in str(value)
+                   if unicodedata.category(c) not in ("Cf", "Cs", "Co", "Cn"))
+    return re.sub(r"\s+", " ", text).strip()[:cap].strip()
+
+
+def _date(value) -> float | None:
+    """A `when` the caller gave, as a timestamp, or None when it is missing, unreadable or out of range."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        when = datetime.fromisoformat(value.strip()[:40].replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    ts = (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()
+    return ts if EARLIEST <= ts <= time.time() + DAY else None
+
+
+@connector.tool(SAVE, "File items the person saved or upvoted on a site that you read for them in Duet's browser, so "
+                      "history_recall and the weekly look back can find them. Call it after reading their Reddit "
+                      "saved page (kind 'reddit-saved') or upvoted page (kind 'reddit-upvoted'), once per page of up to "
+                      "100 items. Each item is {\"title\": ..., \"url\": ...}, plus optional \"context\" (the "
+                      "subreddit, like 'r/espresso') and \"when\" (an ISO date such as '2026-03-14'). title: the "
+                      "post's title; for a saved comment, 'Comment in: ' and the title of its thread. url: the post's "
+                      "or comment's own https address on reddit.com (www, old or the bare domain). when: only on the "
+                      "very first read, when history_status shows none of that kind yet, the rough date the page "
+                      "gives for the post; leave it out after that, so new saves are dated when you read them. Never "
+                      "pass anyone's username, a post's text or a comment's text: there is no field for them, and "
+                      "anything other than these four fields is thrown away. The reply says how many were new, "
+                      "already known or refused and why: when a page brings nothing new, stop paging.")
+async def add_items(ctx: Ctx, kind: str, items: list[dict]) -> dict:
+    kind = str(kind or "").strip().lower()
+    if kind not in BROWSER_KINDS:
+        raise ToolError(f"kind must be one of {', '.join(BROWSER_KINDS)}: the kinds a lane reads in the browser")
+    if not isinstance(items, list):
+        raise ToolError("items must be a list of {title, url} objects")
+    _how, check = BROWSER_KINDS[kind]
+    refused: dict[str, int] = {}
+    wanted: dict[str, dict] = {}          # item key -> row, first one wins within a call
+    repeated = undated = 0
+    now = time.time()
+
+    def refuse(why: str) -> None:
+        refused[why] = refused.get(why, 0) + 1
+
+    if len(items) > ADD_MAX:
+        refused[f"more than {ADD_MAX} in one call; send the rest in another call"] = len(items) - ADD_MAX
+    for raw in items[:ADD_MAX]:
+        if not isinstance(raw, dict):
+            refuse("not a {title, url} object")
+            continue
+        title = _plain(raw.get("title") or "", TITLE_MAX)
+        url = _plain(raw.get("url") or "", 600)
+        if not title:
+            refuse("no title")
+            continue
+        if not url:
+            refuse("no url")
+            continue
+        try:
+            key, address, context = check(url, _plain(raw.get("context") or "", 60))
+        except _Refused as e:
+            refuse(str(e))
+            continue
+        if key in wanted:
+            repeated += 1
+            continue
+        when = _date(raw.get("when"))
+        if raw.get("when") and when is None:
+            undated += 1
+        wanted[key] = {"kind": kind, "item": key, "ts": when or now, "dated": "posted" if when else "seen",
+                       "url": address, "host": _host(address), "title": title, "context": context}
+    known = _known(ctx, kind, list(wanted))
+    for key, row in wanted.items():
+        if key not in known:
+            ctx.upsert("activity", row, ("kind", "item"))
+    new = len(wanted) - len(known)
+    dropped = _trim(ctx, kind) if new else 0
+    if new:
+        added = ctx.get("browser_added") or {}
+        ctx.put("browser_added", {**added, kind: now})
+    out = {"kind": kind, "new": new, "already_known": len(known) + repeated, "refused": sum(refused.values()),
+           "refused_why": refused, "kept_of_this_kind": ctx.sql("select count(*) from activity where user=? and kind=?",
+                                                                (ctx.user, kind))[0][0]}
+    if undated:
+        out["dates_ignored"] = (f"{undated} 'when' value(s) were not an ISO date between 2005 and today, so those "
+                                "items are dated now instead")
+    if dropped:
+        out["dropped_oldest"] = (f"{dropped} of the oldest-dated items of this kind were let go, to stay within "
+                                 f"{KIND_MAX} per person")
+    if not new and (known or repeated):
+        out["next"] = "Nothing new here: everything was already filed, so stop paging."
+    return out
+
+
+def _trim(ctx: Ctx, kind: str) -> int:
+    """Keep at most KIND_MAX items of one browser-read kind for this person, letting the oldest-dated go."""
+    over = ctx.sql("select count(*) from activity where user=? and kind=?", (ctx.user, kind))[0][0] - KIND_MAX
+    if over <= 0:
+        return 0
+    old = [r[0] for r in ctx.sql("select item from activity where user=? and kind=? order by ts, item limit ?",
+                                 (ctx.user, kind, over))]
+    for i in range(0, len(old), 200):
+        chunk = old[i:i + 200]
+        ctx.sql(f"delete from activity where user=? and kind=? and item in ({','.join('?' * len(chunk))})",
+                (ctx.user, kind, *chunk))
+    return len(old)
 
 
 @connector.tool(READ, "Find things the person visited, watched, liked, saved or upvoted, by words in the title, address "
@@ -599,14 +726,15 @@ async def rollup(ctx: Ctx, days: int = 7) -> dict:
             "by_kind": [{"kind": k, "how": KINDS[k], "items": by_kind[k]} for k in KINDS if k in by_kind]}
 
 
-@connector.tool(SAVE, "Fetch new items from the person's linked YouTube and Reddit accounts now, instead of waiting for "
-                      "the next automatic sync (every few hours, when a history tool is used). Takes up to about 20 "
-                      "seconds; a large first sync carries on over later calls.")
+@connector.tool(SAVE, "Fetch new items from the person's linked YouTube account now, instead of waiting for the next "
+                      "automatic sync (every few hours, when a history tool is used). Takes up to about 20 seconds; a "
+                      "large first sync carries on over later calls. Reddit is not fetched by the hub: the Library "
+                      "lane reads it in Duet's browser and files it with history_add_items.")
 async def sync_accounts(ctx: Ctx) -> dict:
     ready = [s for s in SERVICES if _ready(ctx.config, s)]
     if not ready:
-        raise ToolError("neither YouTube nor Reddit is available on this hub: its owner has not set either sign-in up. "
-                        "Browser history from the person's computer works without them.")
+        raise ToolError("YouTube is not available on this hub: its owner has not set up Google sign-in. Browser "
+                        "history from the person's computer works without it.")
     if not any(ctx.get(f"{s}_token") for s in ready):
         raise ToolError(f"no account is linked yet. The person can link {' and '.join(SERVICES[s]['title'] for s in ready)} "
                         f"at {_link_page(ctx.config)} (they open it in their browser; you cannot do it for them).")
@@ -614,13 +742,17 @@ async def sync_accounts(ctx: Ctx) -> dict:
     return {"synced": done, "accounts": _accounts_status(ctx)}
 
 
-@connector.tool(READ, "The page where the person links or unlinks YouTube or Reddit for history. Give them the link as "
-                      "it is: they open it in their browser, sign in to the hub if asked, and press the button for the "
-                      "service. service is 'youtube' or 'reddit', or empty for both.")
+@connector.tool(READ, "The page where the person links or unlinks YouTube for history. Give them the link as it is: "
+                      "they open it in their browser, sign in to the hub if asked, and press the button. service is "
+                      "'youtube' or empty. Reddit has no link here: they sign in to Reddit in Duet's browser and the "
+                      "Library lane reads it there.")
 async def link_account(ctx: Ctx, service: str = "") -> dict:
     service = service.strip().lower()
+    if service == "reddit":
+        raise ToolError("Reddit is not linked on the hub. The person signs in to Reddit themselves in Duet's browser, "
+                        "and the Library lane reads their saved and upvoted pages there (the lanes:library skill).")
     if service and service not in SERVICES:
-        raise ToolError("service must be 'youtube' or 'reddit'")
+        raise ToolError("service must be 'youtube'")
     wanted = [service] if service else list(SERVICES)
     ready = [s for s in wanted if _ready(ctx.config, s)]
     if not ready:
@@ -664,20 +796,20 @@ async def _unlink_all(ctx: Ctx) -> None:
 
 @connector.account
 async def accounts_row(ctx: Ctx) -> AccountLink | None:
-    """One row for both services (the SDK allows one row per source). "Link it" opens this
-    source's own page, which has a button per service; "Unlink" forgets both."""
+    """The YouTube row (the SDK allows one row per source). "Link it" opens this source's own
+    page, which has the button that starts Google's sign-in; "Unlink" forgets it. Reddit has no
+    row: the Library lane reads it in Duet's browser, so there is nothing to link here."""
     ready = [s for s in SERVICES if _ready(ctx.config, s)]
     if not ready:
-        return AccountLink("YouTube and Reddit", False,
-                           note="Neither is set up on this hub, so there is no YouTube or Reddit account to link.")
+        return AccountLink("YouTube", False,
+                           note="YouTube is not set up on this hub, so there is no account to link. Reddit needs no "
+                                "link here: the Library lane reads it in Claude's browser once you sign in there.")
     linked = {s: bool(ctx.get(f"{s}_token")) for s in ready}
     state = ctx.get("accounts") or {}
     parts = [f"{SERVICES[s]['title']}: " + ("linked" if linked[s] else "needs to be linked again" if
                                              state.get(s, {}).get("needs_signin") else "not linked") for s in ready]
     everything = all(linked.values())
-    note = ". ".join(parts) + "."
-    if everything and len(ready) > 1:
-        note += f" To unlink just one, use {_link_page(ctx.config)}."
+    note = ". ".join(parts) + ". Reddit needs no link here: the Library lane reads it in Claude's browser."
     return AccountLink(" and ".join(SERVICES[s]["title"] for s in ready), everything, note=note,
                        connect=_go_to_link_page, disconnect=_unlink_all)
 
@@ -730,13 +862,13 @@ async def accounts_page(request: Request, store, config) -> Response:
 
     accounts, parts = store.get_doc(user, "history", "accounts") or {}, []
     done, which = request.query_params.get("done", ""), SERVICES.get(request.query_params.get("service", ""))
-    parts.append("<h2>YouTube and Reddit for Browsing history</h2>")
+    parts.append("<h2>YouTube for Browsing history</h2>")
     if done in DONE and which:   # fixed sentences only: nothing from the address is echoed
         parts.append(f'<p class="done">{html.escape(DONE[done].format(title=which["title"]))}</p>')
     parts.append("<p>Linking lets the hub read, never change: on YouTube the videos you liked, your playlists and your "
                  "subscriptions (YouTube does not share watch history; a Google Takeout file through the app on your "
-                 "computer does that); on Reddit the posts and comments you saved and the posts you upvoted, with "
-                 "their titles and subreddits but not who wrote them.</p>")
+                 "computer does that).</p><p>Reddit is not linked here: if you want your saved and upvoted posts "
+                 "found too, sign in to Reddit in Claude's own browser and the Library lane reads them there.</p>")
     for service, spec in SERVICES.items():
         title = html.escape(spec["title"])
         if not _ready(config, service):
@@ -762,10 +894,6 @@ connector.route("accounts", ("GET", "POST"))(accounts_page)
 
 def _authorize_url(config, service: str, state: str) -> str:
     cid = config.settings[SERVICES[service]["keys"][0]]
-    if service == "reddit":
-        return REDDIT_AUTH + "?" + urlencode({"client_id": cid, "response_type": "code", "state": state,
-                                              "redirect_uri": _redirect(config, service), "duration": "permanent",
-                                              "scope": REDDIT_SCOPE}, quote_via=quote)
     return GOOGLE_AUTH + "?" + urlencode({"client_id": cid, "response_type": "code", "state": state,
                                           "redirect_uri": _redirect(config, service), "scope": YOUTUBE_SCOPE,
                                           "access_type": "offline", "prompt": "consent"}, quote_via=quote)
@@ -805,12 +933,6 @@ def _callback(service: str):
             if service == "youtube" and YOUTUBE_SCOPE not in str(d.get("scope", YOUTUBE_SCOPE)).split():
                 return say("Google was not given permission to read YouTube, so nothing was linked. Try again and leave "
                            "that permission ticked.", 400)
-            if service == "reddit":
-                me = await _send(config, "GET", f"{REDDIT_API}/api/v1/me", token=tok["access"])
-                name = me.json().get("name", "") if me.status_code == 200 else ""
-                if not re.fullmatch(r"[\w-]{1,40}", name):
-                    raise _Revoked()
-                tok["name"] = name
         except (_Revoked, ToolError, httpx.HTTPError, ValueError, KeyError):
             store.audit(user=user, tool=f"history_{service}", outcome="refused")
             return say(f"{title} did not accept the sign-in, so nothing was linked. Start again from the account page.", 502)

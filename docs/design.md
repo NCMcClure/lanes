@@ -54,8 +54,12 @@ connectors cover them, and lanes that need them (Daily, Reflect, Inbox) use thos
   up (`lane-start`): the fixed text first, then a short interview whose answers go in a `Yours:`
   section above the marker line. The marker's hash covers only the fixed part, so a lane's
   personal lines never make it look stale. A lane isn't reported as ready until a read-back shows
-  its marker. Pasting is the fallback when the card tool is missing. `docs/duet-capabilities.md`
-  has the probes behind this and the other platform facts.
+  its marker. The card refuses some text (a `<` before a letter or `/`, emoji and other
+  invisible characters, tabs, `]` before `[` or `:`, 2,000 characters or more), so `tools/lanes.py lint` fails any pack that breaks those rules,
+  pack text is plain ASCII with reactions written as words, and a lane rewords and retries up
+  to three times before falling back to a paste. Pasting is otherwise only for when the card
+  tool is missing. `docs/duet-capabilities.md` has the probes behind this and the other
+  platform facts.
 - **One item per message, so reactions mean something.** Duet tells the agent which message was
   reacted to but not what it said, so lanes that take reactions (Daily, News, Home, Media,
   Outings) post one item per message and look the message up by id. Each pack declares what each
@@ -73,11 +77,17 @@ connectors cover them, and lanes that need them (Daily, Reflect, Inbox) use thos
   makes it a speed bump with an audit trail and nothing stronger, so no hub tool spends. Shopping
   uses Duet's own shopping features and pays only through a wallet (Stripe Link or Shop Pay)
   where the person approves each purchase on their phone, after a read-back and a yes in words.
-  The grocery cart tool can add to a cart but never check out.
-- **Official ways in first.** Sources that needed a signed-in browser in the original setup were
-  dropped or moved to official APIs (YouTube and Reddit history use each service's own sign-in).
-  The one exception, sim racing, is marked experimental and keeps the sign-in on the person's
-  computer.
+  The Home lane fills a grocery cart only when asked in words and never checks out.
+- **Official sign-ins in the hub, the person's own sign-in in Duet's browser elsewhere.** The
+  hub keeps to services' official sign-ins (YouTube history uses Google's). Where a service
+  offers no practical official route for ordinary people, I'd rather not ask a host for a
+  developer app that may never be approved, so the lane works in Duet's own browser instead,
+  signed in by the person themselves: the Home lane at whatever store they shop at, and the
+  Library lane reading their saved and upvoted Reddit posts. Neither lane asks for, types or
+  keeps a password, and what Library files from Reddit is cut down to a title, an address and
+  the subreddit. Sim racing is the one source
+  that reads a browser sign-in on the person's computer; it's marked experimental and that
+  sign-in never leaves the computer.
 - **The budget is never stored.** Finance answers, the forecast included, are worked out on the
   person's computer and relayed live.
 - **Encryption at rest protects copies, not data from the host.** Stored sign-ins, per-person
@@ -93,8 +103,12 @@ app so the companion no longer needs a technical person to set up.
 What is still not done:
 
 - An all-in-one hosted option, so nobody has to run a hub of their own.
-- Signed installers. The app's installers are built for Linux, macOS and Windows but unsigned,
-  and the macOS and Windows builds have never been run.
+- Signed installers. The app's installers are built for Linux, macOS and Windows but unsigned.
+  The Apple silicon build has been installed and opened on a real Mac; the Windows and Intel Mac
+  builds have never been opened.
+- A real run of the browser-based parts: filling a cart at a store's site and reading Reddit in
+  Duet's browser are written but have not been run end to end, and whether a sign-in there
+  lasts into a later conversation or a routine is still open.
 - Key rotation for the hub's encryption key.
 - A tool that moves an existing SQLite hub's data to Postgres.
 - Notes that are both searchable and encrypted. Today a note's text stays readable so the

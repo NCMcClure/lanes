@@ -36,7 +36,8 @@ Pick the first that fits:
 
 A channel can change its own instructions by proposing them: you post a card with the full new
 text, and it takes effect when they press Update. Duet's tool names may change, so look for the
-tool that proposes new instructions for this channel as a card.
+tool that proposes new instructions for this channel as a card
+(`propose_channel_instructions`).
 
 1. Read the current instructions. They are a fixed part, then optionally a line that is exactly
    `Yours:` with the person's own lines under it, then the last line that starts with `lanes:`
@@ -45,19 +46,47 @@ tool that proposes new instructions for this channel as a card.
    saying what to do and not only what to avoid. No `Yours:` section yet: add one, just above
    the last line. Leave the fixed part and the last line exactly as they are, so the lane stays
    recognisable when it's checked later.
-3. The whole text holds at most 2,000 characters. If the new line doesn't fit, merge or drop the
-   weakest `Yours:` line, or put long material (a list of favourites, a reading list) in the
-   setup record's "How to work with me" and keep a short line pointing at it.
-4. Post the whole text as a card and ask them to press Update. Then read it back and confirm in
-   one line. Until it's there the old rules are still in force; say so if they ask.
+3. The whole text stays under 2,000 characters (1,999 at most). If the new line doesn't fit,
+   merge or drop the weakest `Yours:` line, or put long material (a list of favourites, a reading
+   list) in the setup record's "How to work with me" and keep a short line pointing at it.
+4. Go through **Before every card** below, then post the whole text as a card and ask them to
+   press Update. Then read it back and confirm in one line. Until it's there the old rules are
+   still in force; say so if they ask.
 
-No card tool: send the whole new text in one code block with a line saying to paste it into
-this channel's Instructions, replacing what's there, then read it back. Never send a fragment to
-splice in by hand.
+No card tool, or a third refusal: send the whole new text in one code block with a line saying
+to paste it into this channel's Instructions, replacing what's there, say plainly that this is
+the fallback, then read it back. Never send a fragment to splice in by hand.
 
 Only when they want a lane's fixed part changed itself (a shared paragraph is wrong for them):
 make that edit, add ` +tuned` just before the closing bracket of the last line, and tell them
 that this lane will now be reported as changed by hand when checked.
+
+## Before every card
+
+Do this before each instructions card you post here: the card refuses some characters, and a
+refusal must not end with them pasting by hand.
+
+1. Read `references/card-rules.md`. It holds the rules the card enforces and the repairs, kept in
+   step with the card, so follow it rather than memory.
+2. Check the complete text you are about to post (the fixed part, the `Yours:` lines and the last
+   line) against each rule, make its repairs without asking, and count the characters last.
+3. Too long: shorten only the `Yours:` lines, never the fixed part or the last line.
+4. Their own words are theirs. When an answer or a correction holds an emoji, angle brackets or
+   the like, keep the meaning in plain words ("no horror films" for a skull emoji); never drop a
+   preference because of how it was typed.
+5. Post the card. If it comes back refused or cannot be shown, don't ask them to paste. Change one
+   thing and post again, at most three tries, suspecting in this order:
+   1. Characters in the text you added yourself: anything beyond plain letters, digits and
+      ordinary punctuation becomes plain words.
+   2. The same in filled placeholder values, such as a name or app name with an emoji or a
+      bracket: write it in plain letters.
+   3. Length: drop the least important `Yours:` line.
+
+   Only when it takes more than one try, tell them in one short line: "The card didn't take that
+   wording, trying a plainer one." When a try works, add one line to the setup record saying what
+   had to change, so later lanes avoid it.
+6. Only after the third refusal, or when there is no card tool at all, use the code-block fallback
+   above, and say plainly that it is the fallback.
 
 ## Another lane
 

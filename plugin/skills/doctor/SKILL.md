@@ -29,7 +29,7 @@ reference file, placeholders allowed to hold any filled-in value. It is in exact
 | edited | The last line is current or has `+tuned`, but the fixed part differs | "Its rules were changed by hand." Fine if they meant it |
 | outdated | The last line names an older version, or an older build of this one | "There's a newer version of this lane." |
 | missing | No Lanes last line, and nothing suggests it was cut off | "It has no Lanes instructions: they were never set, or were replaced." |
-| cut | No Lanes last line, but the text is the start of the pack's, runs up to about 2,000 characters, or ends in a broken Lanes line | "Its instructions were cut off partway." |
+| cut | No Lanes last line, but the text is the start of the pack's, runs up to the limit (just under 2,000 characters), or ends in a broken Lanes line | "Its instructions were cut off partway." |
 
 A last line naming a different lane counts as missing for this one. A custom lane
 (`lanes:custom-...`) has no pack to compare with: it's ok when its last line is there, else
@@ -65,9 +65,10 @@ settings, add these to Allowed Domains: `a.example`, `b.example`."
 
 - **The channel you're in:** fix it here, the way the `lane-start` skill does. Compose the
   current pack text, placeholders filled from the record, carry over the `Yours:` lines
-  unchanged, post it as an instructions card, ask them to press Update, and read it back before
-  calling it fixed. For edited, show what differs and fix only on their yes. No card tool: the
-  whole text in one code block to paste, then read back.
+  unchanged, go through **Before every card** below, post it as an instructions card, ask them
+  to press Update, and read it back before calling it fixed. For edited, show what differs and
+  fix only on their yes. No card tool, or a third refusal: the whole text in one code block to
+  paste, said plainly to be the fallback, then read back.
 - **Any other lane:** write a brief into the setup record's Lane briefs and name the channel to
   open:
 
@@ -86,3 +87,30 @@ settings, add these to Allowed Domains: `a.example`, `b.example`."
 - **Record out of step:** fix the record and say what you changed.
 - Edited, overlapping or noisy lanes: describe, suggest, and leave the decision to them.
 - Never delete a channel or a routine as a fix, and never mention markers or files to them.
+
+## Before every card
+
+Do this before you post a repair of this channel's instructions: the card refuses some
+characters, and a refusal must not end with them pasting by hand.
+
+1. Read `references/card-rules.md`. It holds the rules the card enforces and the repairs, kept in
+   step with the card, so follow it rather than memory.
+2. Check the complete text you are about to post (the fixed part, the `Yours:` lines and the last
+   line) against each rule, make its repairs without asking, and count the characters last.
+3. Too long: shorten only the `Yours:` lines, never the fixed part or the last line.
+4. Their own words are theirs. When an answer or a correction holds an emoji, angle brackets or
+   the like, keep the meaning in plain words ("no horror films" for a skull emoji); never drop a
+   preference because of how it was typed.
+5. Post the card. If it comes back refused or cannot be shown, don't ask them to paste. Change one
+   thing and post again, at most three tries, suspecting in this order:
+   1. Characters in the text you added yourself: anything beyond plain letters, digits and
+      ordinary punctuation becomes plain words.
+   2. The same in filled placeholder values, such as a name or app name with an emoji or a
+      bracket: write it in plain letters.
+   3. Length: drop the least important `Yours:` line.
+
+   Only when it takes more than one try, tell them in one short line: "The card didn't take that
+   wording, trying a plainer one." When a try works, add one line to the setup record saying what
+   had to change, so later lanes avoid it.
+6. Only after the third refusal, or when there is no card tool at all, use the code-block fallback
+   under Fixing, and say plainly that it is the fallback.

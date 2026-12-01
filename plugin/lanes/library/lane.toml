@@ -1,6 +1,6 @@
 id = "library"
 name = "Library"
-version = 2
+version = 3
 tier = "core"
 summary = "Finds things you wrote down, read or watched, and sends a short weekly look back at what held your attention."
 group = "Knowledge"
@@ -30,6 +30,11 @@ key = "exclude"
 ask = "When you ask me to save something, should it go next to related notes or into one inbox note?"
 default = "Next to related notes, or the inbox when nothing fits"
 key = "saving"
+
+[[interview]]
+ask = "Should the Reddit posts you saved and upvoted count too, in recall and the look back? You'd sign in to Reddit yourself in my browser."
+default = "No"
+key = "reddit"
 
 [[routine]]
 name = "Weekly look back"

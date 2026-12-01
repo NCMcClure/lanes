@@ -49,7 +49,11 @@ async def _disconnect(ctx: Ctx) -> None:
 
 @ping.account
 async def ping_account(ctx: Ctx) -> AccountLink:
-    return AccountLink("Ping account", bool(ctx.get("linked")), connect=_connect, disconnect=_disconnect)
+    """The outside sign-in row on /account. PING_OFF stands for a hub whose owner has not set the
+    outside service up: the row then explains why instead of offering a link."""
+    off = bool(ctx.config.settings.get("PING_OFF"))
+    return AccountLink("Ping account", bool(ctx.get("linked")), note="Ping is not set up on this hub." if off else "",
+                       connect=None if off else _connect, disconnect=_disconnect)
 
 
 def tool_names(client, token) -> set[str]:
@@ -269,9 +273,8 @@ def test_the_host_can_view_and_switch_someones_sources(tmp_path, monkeypatch, ca
     assert hub_cli.main(["user", "sources", "sam"]) == 0 and "every source it offers" in capsys.readouterr().out
 
 
-def test_a_single_owner_hub_is_unchanged_and_its_account_page_links_the_store(tmp_path, monkeypatch):
-    app, store = make(tmp_path, connectors=[news.connector, groceries.connector, ping],
-                      settings={"KROGER_CLIENT_ID": "cid", "KROGER_CLIENT_SECRET": "secret"})
+def test_a_single_owner_hub_is_unchanged_and_its_account_page_links_an_outside_account(tmp_path, monkeypatch):
+    app, store = make(tmp_path, connectors=[news.connector, groceries.connector, ping])
     with TestClient(app, base_url=URL) as client:
         token = sign_in(client)["access_token"]
         names = tool_names(client, token)
@@ -280,19 +283,23 @@ def test_a_single_owner_hub_is_unchanged_and_its_account_page_links_the_store(tm
         csrf = account_login(client, None, PASSWORD)
         page = client.get("/account").text
         assert "Signed in as <strong>owner</strong>" in page and "Switch off" not in page and "Switch on" not in page
-        assert "Store account (Kroger and its sister stores)</strong>: Not linked" in page
+        assert "Ping account</strong>: Not linked" in page
         assert client.post("/account/switch", data={"source": "news", "on": "0", "csrf": csrf}).status_code == 400
-        r = client.post("/account/link", data={"source": "groceries", "csrf": csrf}, follow_redirects=False)
+        assert client.post("/account/link", data={"source": "groceries", "csrf": csrf}).status_code == 400   # no outside sign-in
+        r = client.post("/account/link", data={"source": "ping", "csrf": csrf}, follow_redirects=False)
         target = urlparse(r.headers["location"])
-        assert r.status_code == 303 and target.netloc == "api.kroger.com" and parse_qs(target.query)["state"]
-        store.put_doc(OWNER, "groceries", "cart_token", {"access": "a", "refresh": "r", "expires": 0})
-        assert "</strong>: Linked" in client.get("/account").text
-        client.post("/account/unlink", data={"source": "groceries", "csrf": csrf})
-        assert call(client, "groceries_store_status", token=token)["cart_linked"] is False
-    app = build(Config(public_url=URL, data_dir=tmp_path), store, [groceries.connector])   # no store keys this time
+        assert r.status_code == 303 and target.netloc == "outside.example" and parse_qs(target.query)["state"]
+        store.put_doc(OWNER, "ping", "linked", True)
+        assert "Ping account</strong>: Linked" in client.get("/account").text
+        client.post("/account/unlink", data={"source": "ping", "csrf": csrf})
+        assert store.get_doc(OWNER, "ping", "linked") is False
+        assert "Ping account</strong>: Not linked" in client.get("/account").text
+    app = build(Config(public_url=URL, data_dir=tmp_path, settings={"PING_OFF": "1"}), store, [ping])   # not set up this time
     with TestClient(app, base_url=URL) as client:
-        account_login(client, None, PASSWORD)
-        assert "Store lookup is not set up on this hub" in client.get("/account").text
+        csrf = account_login(client, None, PASSWORD)
+        assert "Ping is not set up on this hub." in client.get("/account").text
+        r = client.post("/account/link", data={"source": "ping", "csrf": csrf}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].endswith("/account")     # nothing to link to
 
 
 # ---------------------------------------------------------------- encryption at rest
@@ -302,11 +309,11 @@ def test_tokens_documents_and_queued_work_are_not_kept_in_the_clear(tmp_path):
     with TestClient(app, base_url=URL) as client:
         token = sign_in(client)["access_token"]
         call(client, "groceries_add", {"items": ["unicorn-milk-4417"]}, token)
-        store.put_doc(OWNER, "groceries", "cart_token", {"access": "store-access-token-9931", "refresh": "store-refresh-7713",
-                                                        "expires": 0})
+        call(client, "groceries_set_usual", {"item": "unicorn-milk-4417", "usual": "usual-brand-9931"}, token)
+        store.put_doc(OWNER, "ping", "linked", {"access": "outside-access-token-7713"})
         store.queue_op(OWNER, "notes", {"kind": "capture", "text": "secret-capture-5521"})
         raw = stored(store)
-        for secret in (b"unicorn-milk-4417", b"store-access-token-9931", b"store-refresh-7713", b"secret-capture-5521"):
+        for secret in (b"unicorn-milk-4417", b"usual-brand-9931", b"outside-access-token-7713", b"secret-capture-5521"):
             assert secret not in raw
         assert all(v.startswith(SEALED) for (v,) in store.run("select value from docs"))
         assert call(client, "groceries_items", token=token)["items"][0]["name"] == "unicorn-milk-4417"
@@ -319,21 +326,21 @@ def test_a_sealed_value_moved_to_another_person_or_key_will_not_open(tmp_path):
     store.add_user("sam")
     store.put_doc(OWNER, "groceries", "list", [{"id": "g1", "name": "owner's item"}])
     store.put_doc("sam", "groceries", "list", [])
-    store.put_doc(OWNER, "groceries", "store", {"location_id": "x"})
+    store.put_doc(OWNER, "groceries", "usual", {"oat milk": "x"})
     value = store.run("select value from docs where user=? and key='list'", (OWNER,))[0][0]
     store.run("update docs set value=? where user='sam' and key='list'", (value,))
     with pytest.raises(SealError):
         store.get_doc("sam", "groceries", "list")
-    store.run("update docs set value=? where user=? and key='store'", (value, OWNER))
+    store.run("update docs set value=? where user=? and key='usual'", (value, OWNER))
     with pytest.raises(SealError):
-        store.get_doc(OWNER, "groceries", "store")
+        store.get_doc(OWNER, "groceries", "usual")
     with pytest.raises(SealError):   # and another source's field
         store.open(store.seal("x", OWNER, "groceries", "a"), OWNER, "notes", "a")
     ctx = Ctx(user=OWNER, connector="groceries", store=store, config=Config())
     assert ctx.open(ctx.seal("hello", "column"), "column") == "hello" and ctx.open("old plain", "column") == "old plain"
     with TestClient(app, base_url=URL) as client:
         token = sign_in(client)["access_token"]
-        assert call(client, "groceries_set_store", {"location_id": "abc123"}, token) == {"error": SEAL_FAILED}
+        assert call(client, "groceries_set_usual", {"item": "oat milk", "usual": "y"}, token) == {"error": SEAL_FAILED}
 
 
 def test_the_wrong_or_a_missing_key_stops_the_hub_with_a_plain_message(tmp_path, monkeypatch):

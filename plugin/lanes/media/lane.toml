@@ -1,6 +1,6 @@
 id = "media"
 name = "Media"
-version = 2
+version = 3
 tier = "extra"
 summary = "For people who run their own media server with Overseerr or Jellyseerr: a few film and series picks with cover art, based on what you actually watch, and requests to that server. Needs the companion on your network."
 group = "Fun"
@@ -15,7 +15,7 @@ domains = ["{{hub}}"]
 [reactions]
 on = "a pick"
 thumbs_up = "Request it"
-heart = "Loved it, more like this"
+heart = "Loved it"
 thumbs_down = "Not for me"
 question = "Tell me more"
 

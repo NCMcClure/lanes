@@ -34,7 +34,7 @@ Three things are true of every lane:
 ## Installing it
 
 1. Get the plugin file, `lanes-plugin.zip`, from whoever shared Lanes with you, or from the
-   project's releases.
+   project's releases page, https://github.com/NCMcClure/lanes/releases/latest.
 2. In Claude, open Customize, then Plugins, and upload the file.
 3. Open Duet and say **"set up Lanes"**.
 
@@ -80,7 +80,7 @@ The extras are for particular interests, and setup only brings one up when you m
 
 | Lane | What it does | What it needs |
 |---|---|---|
-| Home | One grocery list that learns your staples, with optional prices and cart at Kroger-family stores in the US | A hub |
+| Home | One grocery list that learns your staples and the products you buy, and fills a cart at your own store's website when you ask. You always check out yourself | A hub, or just a notes home (staples need the hub) |
 | Media | Film and series picks with cover art, based on what you actually watch, and requests to your own media server | A hub, the Lanes app, and Overseerr or Jellyseerr at home |
 | Money | Answers questions about a budget kept in Actual Budget, and a weekly check on the month | A hub and the Lanes app |
 | Outings | A few places to eat and things to do near you each week, each one checked first | A hub with a Google Maps key |
@@ -113,13 +113,18 @@ These lanes post one item per message, so a reaction on that message means somet
 
 | Lane | Reacting to | 👍 | ❤️ | 👎 | ❓ | ‼️ |
 |---|---|---|---|---|---|---|
-| Daily | A kickoff item or nudge | Done | | Skip today | | Make it today's must-do |
+| Daily | A kickoff item or nudge | Done | | Skip today | | Today's must-do |
 | News | A story | More like this | Save it to my notes | Less of this | Dig into it | |
-| Home | A staples nudge | Add it to the list | | Don't suggest it again | | |
-| Media | A pick | Request it | Loved it, more like this | Not for me | Tell me more | |
-| Outings | A place | Save to shortlist | Been, liked it | Not for me | More detail | |
+| Home | A staple | Add it | | Never suggest it | | |
+| Media | A pick | Request it | Loved it | Not for me | Tell me more | |
+| Outings | A place | Shortlist it | Been, liked | Not for me | Details | |
 
-A reaction is never enough to spend money: Shopping always asks for a yes in words.
+You just click the emoji as usual. Inside a lane's own instructions they're spelled out as words
+(thumbs-up, heart, thumbs-down, question mark, double exclamation), since the instructions card
+refuses emoji.
+
+A reaction is never enough to spend money: Shopping always asks for a yes in words, and a
+reaction never fills a grocery cart.
 
 ### Your notes home
 
@@ -149,6 +154,45 @@ happens through a wallet you've connected (Stripe Link or Shop Pay), where you a
 purchase on your own phone, and only after it has read back the item, price, delivery and total
 and you've said yes in words. Without a wallet, it stops at checkout and you place the order.
 
+### Groceries at your own store
+
+When you set up the Home lane, it asks which store you shop at online. Any store with a website
+works: Kroger, Target, Walmart, Instacart or a local chain. If you'd like it to fill your cart
+there, it opens the store's site in Duet's own browser and you sign in yourself. It never asks
+for, types or keeps your password, and if the site texts a code to your phone, you type it in.
+The store's site has to be on Allowed Domains first, and the lane tells you the exact name.
+
+Then it walks the site once with one harmless test item (a single banana, say), takes it out
+again, and writes down what it learned: one short line in the channel's own instructions, and
+the detail in a "store notes" note in your notes home. From then on, say "fill my cart" and it
+adds what's on your list, one item at a time, using the product you usually buy, and finishes
+with pictures of the cart and the total. It never checks out, never books a time slot that costs
+money, never accepts a membership or a free trial, and a reaction or a routine never fills a
+cart. You look the cart over and pay on the store's site yourself.
+
+With a hub, the list lives on the hub, which also learns your staples. Without one, the list
+lives in a note in your notes home, and there are no staples nudges.
+
+This is new, and to be honest I haven't run it end to end in Duet yet. It's also not known yet
+whether a sign-in in Duet's browser lasts into the next conversation, so you may be asked to
+sign in again.
+
+### Reddit, if you want it
+
+When the Library lane starts, it asks once whether the Reddit posts you saved and upvoted should
+count in recall and the weekly look back. The answer is no unless you say yes. If you do, you add
+`reddit.com` and `www.reddit.com` to Allowed Domains, and sign in to Reddit yourself in Duet's
+browser; the lane never asks for your password.
+
+After that it reads your saved and upvoted pages and keeps only each post's title, its address
+and the subreddit, never who posted it or what anyone wrote. With a hub's history source, those
+go to the hub so recall finds them later; without one, it mentions new ones in the look back and
+can keep them in a "Reddit saves" note. It only reads: it never votes, saves, comments or changes
+anything on Reddit. If it finds you signed out, it says so in one line and carries on without
+Reddit.
+
+This is new too, and I haven't run it end to end in Duet yet.
+
 ## The hub, in plain words
 
 Claude already connects to mail, calendars, documents and task apps. A hub covers what it
@@ -164,7 +208,7 @@ computer. It's a small server, and somebody has to run it.
 
 On a hub shared with other people, you choose your own sources. The hub's account page (its
 address followed by `/account`) has a switch for each source it offers, and that's also where you
-link a YouTube, Reddit or store account if the hub supports it. Each source has a delete link
+link a YouTube account if the hub supports it. Each source has a delete link
 there that removes everything kept for it.
 
 Once it's connected, say "connect my hub" in Duet and it tells you which lanes are now possible.
@@ -182,17 +226,25 @@ on, and sends them to your hub. It only ever calls out, so nothing is opened on 
    computer, and has lists of folders or sites to leave out.
 4. Before anything is sent, use the preview to see exactly which notes or pages would go.
 
-Installers come from the project's releases page once a release exists. None of them are signed
-yet, so your computer will be wary the first time:
+The installers are on the project's releases page,
+https://github.com/NCMcClure/lanes/releases/latest. Pick the file for your computer:
+
+- **Windows:** the `.exe` (or the `.msi`).
+- **Mac:** the `.dmg` with `aarch64` in its name for Apple silicon (M1 and later), or the one
+  with `x64` for an older Intel Mac.
+- **Linux:** the `.deb`, the `.rpm` or the `.AppImage`.
+
+None of them are signed yet, so your computer will be wary the first time:
 
 - **Windows:** run the installer. If SmartScreen warns you, choose More info, then Run anyway.
 - **macOS:** open the `.dmg` and drag Lanes to Applications. The first time, right-click the app
   and choose Open (or allow it under System Settings, Privacy & Security).
 - **Linux:** install the `.deb` or `.rpm`, or make the `.AppImage` executable and run it.
 
-To be honest about where this stands: the Linux build has been run in a test setup, but I
-haven't tried the macOS or Windows builds yet. If you're on one of those and something looks off, tell whoever gave you
-Lanes.
+To be honest about where this stands: I've installed and opened the Apple silicon build on a
+real Mac, and the Linux build has been run in a test setup. The Windows and Intel Mac builds
+have been built but nobody has opened them yet. If you're on one of those and something looks
+off, tell whoever gave you Lanes.
 
 ## What happens to your data
 
@@ -203,7 +255,8 @@ I'd rather you hear this plainly than find out later.
 - **With a hub,** whoever runs it can read what it stores for you. Depending on which sources
   are on, that's your feeds and shopping list, the places you saved, a copy of your synced
   notes, the addresses and titles of pages you visited, what you watched, items from a linked
-  YouTube or Reddit account, and your own race results. Budget figures are never stored; they
+  YouTube account, the Reddit posts the Library lane filed for you if you said yes to that (title,
+  address and subreddit only), and your own race results. Budget figures are never stored; they
   pass through on the way to Claude.
 - **Encryption helps against a copied database, not against the person running the hub.** The
   hub encrypts stored sign-ins, your preferences and lists, and work waiting for your computer, so

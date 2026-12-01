@@ -47,7 +47,7 @@ Core:
 - **Reflect**: a weekly review ending with next week's top three.
 - **Shopping**: researches a purchase and fills a cart for you to check.
 
-Extras: **Home** (a grocery list that learns your staples), **Media** (film picks, and requests to your own media server), **Money** (answers about your Actual Budget, never stored), **Outings** (places near you, each checked first), **Pet** (your pet's health record) and **Sim Racing** (iRacing results and coaching; experimental).
+Extras: **Home** (a grocery list that learns your staples and fills a cart at your own store's site for you to check out), **Media** (film picks, and requests to your own media server), **Money** (answers about your Actual Budget, never stored), **Outings** (places near you, each checked first), **Pet** (your pet's health record) and **Sim Racing** (iRacing results and coaching; experimental).
 
 ## How it fits together
 
@@ -58,9 +58,9 @@ Extras: **Home** (a grocery list that learns your staples), **Media** (film pick
 
 The plugin is only instructions and stores nothing; most lanes use the apps you've already connected to Claude, so your mail stays in your mail.
 
-For what Claude can't connect to (a household shopping list, your own feeds, a notes folder on your laptop) there are two optional pieces. The **hub** is a small server that you, or someone you trust, runs; one hub can serve a household. The **Lanes app** shows what it would send, sends the hub only the sources you switch on, and only ever calls out, so nothing can reach into your computer.
+For what Claude can't connect to (a household shopping list, your own feeds, a notes folder on your laptop) there are two optional pieces. The **hub** is a small server that you, or someone you trust, runs; one hub can serve a household. The **Lanes app** shows what it would send, sends the hub only the sources you switch on, and only ever calls out, so nothing can reach into your computer. Its installers for Windows, Mac and Linux are on the [releases page](https://github.com/NCMcClure/lanes/releases/latest).
 
-The catch, plainly: News, Home, Outings, Media, Money and Sim Racing need a hub, and someone has to run it.
+The catch, plainly: News, Outings, Media, Money and Sim Racing need a hub, and someone has to run it. Home works without one, keeping its list in your notes, though staples need the hub.
 
 ## Read next
 
@@ -74,7 +74,7 @@ The catch, plainly: News, Home, Outings, Media, Money and Sim Racing need a hub,
 
 I use the hub every day, for one person. Daily, Reflect, Inbox, News, Home, Library, Media and Money have run in Duet; Outings, Pet, Shopping and Sim Racing haven't. Lanes setting themselves up is new, and the one-press approval it relies on has only been tried in a test channel.
 
-Tested but never run for real: a shared hub, the Kroger cart, YouTube and Reddit history, and media requests. The macOS and Windows app builds have never been run. The hub and companion READMEs have details.
+Tested but never run for real: a shared hub, YouTube history, and media requests. Filling a grocery cart at your own store and reading your Reddit saves both happen in Duet's own browser, signed in by you; they're new and I haven't run either end to end yet. I've installed and opened the Apple silicon Mac app; the Windows and Intel Mac builds have been built but never opened. The hub and companion READMEs have details.
 
 ## Contributing
 

@@ -32,7 +32,7 @@ Run in a throwaway channel. What it settled:
 
 | Question | Answer | What it means for Lanes |
 |---|---|---|
-| Can a lane write its own instructions? | Through a card the person approves with one press. The card tool says instructions hold up to 2,000 characters | The paste step becomes "press Update". `INSTRUCTION_LIMIT` stays 2,000, and that budget now has to hold the personal part too |
+| Can a lane write its own instructions? | Through a card the person approves with one press. The card tool says instructions hold up to 2,000 characters | The paste step becomes "press Update". The budget (`INSTRUCTION_LIMIT`, 1,999 so the text stays under 2,000) now has to hold the personal part too |
 | Another channel's instructions? | Readable, never writable | A new lane has to set its own, so the creating agent hands it a brief |
 | Posting into another channel | `message_project` sends that channel's Claude a hidden note, when the person asked for it | The creating agent can hand the brief over directly; the person only opens the channel |
 | Creating a channel | `create_project` takes a name, a purpose and a template. Group, icon and color are set afterwards with `update_project` | `setup` and `add-lane` create, then update |
@@ -51,6 +51,37 @@ Still open: whether a routine's run can call connector tools when it republishes
 picture returned by a hub tool can be saved and attached to a message, and whether the main chat
 can change its own instructions the same way a channel can.
 
+## The instructions card's rules (seen 2026-12-01)
+
+In a real run, the instructions card refused text that broke any of these five rules:
+
+1. No `<` right before a letter or `/`, so a placeholder like `<what to do>` breaks it.
+2. No emoji, or other characters with invisible code points (variation selectors, zero-width
+   joiners and spaces, direction marks, soft hyphens). Most emoji carry one of these.
+3. No tabs.
+4. No `]` right before `[` or `:`.
+5. Under 2,000 characters in all.
+
+What Lanes does about them: `card_problems` in `tools/lanes.py` checks the five rules and
+`card_safe` makes the mechanical repairs. `lint` fails any pack that breaks a rule, checked with
+its placeholders filled in as well as unfilled, and `generated_problems` holds everything a pack
+contributes to plain printable ASCII, so reactions are written as words in the channel text
+(thumbs-up, heart, thumbs-down, question mark, double exclamation). `INSTRUCTION_LIMIT` is 1,999,
+counted in UTF-16 units to be safe. The skills that post a card (`lane-start`, `tune-lane`,
+`add-lane` and `doctor`) check the text against `references/card-rules.md` first and, if the
+card still refuses it, change one thing and try again, up to three times, before handing the
+text over to paste.
+
+Still open about the card and Duet's browser:
+
+| Question | How to test | What depends on it |
+|---|---|---|
+| Does a plain emoji with no invisible parts (one code point, no variation selector) pass the card? | Post a card whose text holds one such emoji, then the same text with the emoji plus U+FE0F | Whether a person's `Yours:` lines could keep an emoji; packs stay ASCII either way |
+| Does the card count characters or UTF-16 units? | Post texts of exactly 1,999 and 2,000 units where several characters are emoji outside the Basic Multilingual Plane, and see which is refused | `size()` in `tools/lanes.py` counts UTF-16 units, the stricter guess |
+| Does a sign-in in Duet's browser survive into a later conversation, and into a routine's run? | Sign in to a site in Duet's browser, start a new conversation in the same channel and open the site again; then let a routine open it | Whether the Home lane's cart and the Library lane's Reddit read need a fresh sign-in each time; both treat being signed out as normal for now |
+| Do store sites and Reddit accept Duet's cloud browser? | Open a grocery store's site and reddit.com in Duet's browser, sign in, search, and add one item to a cart | Whether store setup and the Reddit read work at all, or meet a "prove you're human" wall |
+| Can the person type a password or a phone code into that browser themselves? | Open a sign-in page in Duet's browser and ask the person to sign in, including a code sent to their phone | The whole "you sign in yourself" approach; the lanes never type a password |
+
 ## To test
 
 Tests 1 to 4 use the throwaway plugin in `spike/probe-plugin/`. Zip that folder, upload it under
@@ -62,7 +93,7 @@ Customize > Plugins, open Duet, and say "run the lanes probe". Paste the ten-lin
 | 2 | Can a skill read its own `references/` files? | Probe line 2 | Yes | The whole catalog design (`tools/lanes.py build`) |
 | 3 | Where does Duet run, and is there a shell? | Probe line 4 | Cloud computer, shell works | Whether hook commands could ever run |
 | 4 | Can Duet read channel instructions back? | Probe lines 5 and 6 | Yes, this channel's and another's | `doctor`'s marker check (fallback: person pastes the last line) |
-| 5 | Length limit for channel instructions | Paste 2,000, 4,000 and 8,000 characters into a test channel and see where it cuts off | The instructions card says 2,000 characters (Probe 0.3.0); longer pastes not tried | `INSTRUCTION_LIMIT` in `tools/lanes.py` (2,000 for now) |
+| 5 | Length limit for channel instructions | Paste 2,000, 4,000 and 8,000 characters into a test channel and see where it cuts off | The instructions card says 2,000 characters (Probe 0.3.0) and refuses longer text (see the card's rules below); longer pastes not tried | `INSTRUCTION_LIMIT` in `tools/lanes.py` (1,999) |
 | 6 | Nested groups, icon and color by request | Ask Duet: "create a group Test, a group Inner inside it, and a channel Probe in Inner with a sun icon in amber" | Groups nest. Icon and color come from fixed lists (no sun, no amber) and are set with `update_project` after `create_project` (Probe 0.3.0) | `setup` step 3 |
 | 7 | Routines: created by request? per channel? | Probe line 7, then ask Duet to create one in the test channel | | The `[[routine]]` entries in each `lane.toml` |
 | 8 | Does the main thread take custom instructions? | Look in the app | The main chat has an instructions field (Probe 0.3.0). Whether it can change its own, as a channel can, is still open | How `front-door` gets triggered (fallback: its skill description plus a memory entry) |

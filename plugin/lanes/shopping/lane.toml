@@ -1,6 +1,6 @@
 id = "shopping"
 name = "Shopping"
-version = 2
+version = 3
 tier = "core"
 summary = "Researches a purchase as far as its price deserves, watches prices, keeps your wishlist, and fills a cart for you to check. Pays only through a wallet you approve on your phone."
 group = "Home"

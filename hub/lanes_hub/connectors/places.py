@@ -7,10 +7,12 @@ suggest and how to say it is the lane's job.
 Needs a Google Maps Platform key with the Places API (New) enabled, in LANES_GOOGLE_MAPS_KEY.
 Lookups are billed to that key by Google, so each person gets a daily allowance.
 
-Optional: with a Reddit app's keys (LANES_REDDIT_CLIENT_ID and LANES_REDDIT_CLIENT_SECRET, a
-"script" app from reddit.com/prefs/apps), leads also come from the local subreddits the person
-names, and `vet` counts how much those subreddits talk about a place. Reddit turns away
-unsigned requests from servers, so without the keys that part is simply left out.
+The hub does not find leads itself. `leads` hands the lane what it needs to look (the home area,
+travel limits, tastes, and what was already suggested, saved, liked or turned down), and the lane
+searches the web and, where it helps, reads a local subreddit's public pages in Duet's browser.
+So a `vet` card is checked against Google alone, and says so: a second, independent source is the
+lane's job. (An older version read Reddit's API here; a `subreddits` list left in someone's saved
+settings is no longer read.)
 """
 from __future__ import annotations
 
@@ -40,14 +42,9 @@ PRICE = {"PRICE_LEVEL_FREE": "free", "PRICE_LEVEL_INEXPENSIVE": "$", "PRICE_LEVE
          "PRICE_LEVEL_EXPENSIVE": "$$$", "PRICE_LEVEL_VERY_EXPENSIVE": "$$$$"}
 KINDS = ("food", "activity")
 DAILY_LOOKUPS = 60
-MAX_SUBREDDITS = 4
-SUBREDDIT = re.compile(r"[A-Za-z0-9_]{2,21}")
-REDDIT_AGENT = "web:lanes-hub:0.1 (self-hosted connector hub)"
-MIN_UPVOTES = 25      # total upvotes before mentions count as people talking about a place
-DEFAULTS = {"home": None, "max_minutes": 20, "mode": "drive", "budget": "", "likes": "", "subreddits": []}
-LEADS_CACHE, MENTIONS_CACHE = 6 * 3600, 24 * 3600
-_cache: dict[str, tuple[float, list[dict]]] = {}   # public posts only, so shared between people
-_reddit_token: dict = {}
+DEFAULTS = {"home": None, "max_minutes": 20, "mode": "drive", "budget": "", "likes": ""}
+CHECKED_WITH = ("Google Places only. That is one source: before calling it a sure thing, find a second, "
+                "independent one yourself (a local write-up, a forum thread) or call it a wildcard.")
 
 
 def norm(text: str) -> str:
@@ -60,7 +57,8 @@ def slug(text: str) -> str:
 
 
 def _prefs(ctx: Ctx) -> dict:
-    return {**DEFAULTS, **ctx.get("prefs", {})}
+    saved = ctx.get("prefs", {})
+    return {k: saved.get(k, v) for k, v in DEFAULTS.items()}   # a stale key (an old `subreddits`) is left behind
 
 
 async def _post(key: str, body: dict, fields: str) -> dict:
@@ -87,44 +85,6 @@ async def _google(ctx: Ctx, body: dict, fields: str) -> dict:
     return await _post(key, body, fields)
 
 
-async def _http(method: str, url: str, **kw) -> dict:
-    try:
-        async with httpx.AsyncClient(timeout=20, headers={"User-Agent": REDDIT_AGENT}) as client:
-            r = await client.request(method, url, **kw)
-    except httpx.HTTPError as e:
-        raise ToolError(f"could not reach Reddit ({type(e).__name__})")
-    if r.status_code != 200:
-        raise ToolError(f"Reddit answered {r.status_code}")
-    return r.json()
-
-
-def _has_reddit(ctx: Ctx) -> bool:
-    return bool(ctx.config.settings.get("REDDIT_CLIENT_ID") and ctx.config.settings.get("REDDIT_CLIENT_SECRET"))
-
-
-async def _reddit(ctx: Ctx, path: str, ttl: float, **params) -> list[dict]:
-    """Posts of a Reddit listing through its official API, signed in as the hub's own app. Cached."""
-    key = path + "?" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < ttl:
-        return hit[1]
-    if _reddit_token.get("expires", 0) < time.time() + 60:
-        settings = ctx.config.settings
-        got = await _http("POST", "https://www.reddit.com/api/v1/access_token", data={"grant_type": "client_credentials"},
-                          auth=(settings["REDDIT_CLIENT_ID"], settings["REDDIT_CLIENT_SECRET"]))
-        _reddit_token.update(token=got["access_token"], expires=time.time() + int(got.get("expires_in", 3600)))
-    data = await _http("GET", f"https://oauth.reddit.com{path}", params={**params, "raw_json": 1},
-                       headers={"Authorization": f"Bearer {_reddit_token['token']}"})
-    posts = [{"title": d.get("title", "")[:180], "url": "https://www.reddit.com" + d.get("permalink", ""),
-              "subreddit": d.get("subreddit", ""), "text": re.sub(r"\s+", " ", d.get("selftext") or "")[:400],
-              "upvotes": d.get("score", 0), "comments": d.get("num_comments", 0), "flair": d.get("link_flair_text")}
-             for d in (c.get("data", {}) for c in data.get("data", {}).get("children", [])) if not d.get("stickied")]
-    if len(_cache) > 500:
-        _cache.clear()
-    _cache[key] = (time.time(), posts)
-    return posts
-
-
 def _picks(ctx: Ctx) -> list[dict]:
     return ctx.get("picks", [])
 
@@ -135,13 +95,11 @@ def _find(picks: list[dict], ref: str) -> dict | None:
         or next((p for p in picks if key and key in norm(p["name"])), None)
 
 
-@connector.tool(READ, "The person's outing settings: home base, how far they will travel and how, budget, what they "
-                      "like, and which local subreddits leads come from. Also says whether place lookups and Reddit "
-                      "are available on this hub.")
+@connector.tool(READ, "The person's outing settings: home base, how far they will travel and how, budget and what "
+                      "they like. Also says whether place lookups are available on this hub.")
 async def prefs(ctx: Ctx) -> dict:
     p = _prefs(ctx)
-    return {**p, "home": p["home"] and p["home"]["label"], "lookups_available": bool(ctx.config.settings.get("GOOGLE_MAPS_KEY")),
-            "reddit_available": _has_reddit(ctx)}
+    return {**p, "home": p["home"] and p["home"]["label"], "lookups_available": bool(ctx.config.settings.get("GOOGLE_MAPS_KEY"))}
 
 
 @connector.tool(SAVE, "Set where travel times are measured from. An exact address is not needed: a neighbourhood, a "
@@ -158,10 +116,8 @@ async def set_home(ctx: Ctx, place: str) -> dict:
 
 @connector.tool(SAVE, "Change outing settings; anything left out stays as it is. max_minutes is the longest trip "
                       "they want (5 to 120). mode is 'drive', 'walk' or 'bike'. budget and likes are their own words "
-                      "(e.g. '$15-40 a person', 'calm places, comedy, museums, no clubs'). subreddits are local "
-                      "ones to read leads from, without the r/ (up to 4).")
-async def set_prefs(ctx: Ctx, max_minutes: int = 0, mode: str = "", budget: str = "", likes: str = "",
-                    subreddits: list[str] | None = None) -> dict:
+                      "(e.g. '$15-40 a person', 'calm places, comedy, museums, no clubs').")
+async def set_prefs(ctx: Ctx, max_minutes: int = 0, mode: str = "", budget: str = "", likes: str = "") -> dict:
     p = ctx.get("prefs", {})
     if max_minutes:
         p["max_minutes"] = max(5, min(int(max_minutes), 120))
@@ -173,56 +129,27 @@ async def set_prefs(ctx: Ctx, max_minutes: int = 0, mode: str = "", budget: str 
         p["budget"] = budget[:120]
     if likes:
         p["likes"] = likes[:600]
-    if subreddits is not None:
-        names = [s.strip().removeprefix("r/").removeprefix("/r/") for s in subreddits][:MAX_SUBREDDITS]
-        if bad := [n for n in names if not SUBREDDIT.fullmatch(n)]:
-            raise ToolError(f"not a subreddit name: {bad[0]}")
-        p["subreddits"] = names
+    p.pop("subreddits", None)
     ctx.put("prefs", p)
     return {"saved": True, **{k: v for k, v in _prefs(ctx).items() if k != "home"}}
 
 
-@connector.tool(READ, "Where to start a round of suggestions: what to skip (already suggested lately, already been, "
-                      "disliked, already on their shortlist), what they liked before, their settings, and, where "
-                      "the hub can read Reddit, this week's top posts on their local subreddits. A lead is only a "
-                      "name to look into: vet it before suggesting it.")
+@connector.tool(READ, "What you need to find this round's leads yourself: their home area, how far and how they "
+                      "travel, budget, likes, what they liked and disliked before, and what to skip (suggested in the "
+                      "last six months, been or disliked, already on their shortlist). The hub gathers no leads: find "
+                      "them with a web search near home_area (and, where it helps, a local subreddit's public pages "
+                      "in Duet's browser), then vet each with places_vet before suggesting it.")
 async def leads(ctx: Ctx) -> dict:
-    p, picks, failed, posts, note = _prefs(ctx), _picks(ctx), [], [], None
-    if not _has_reddit(ctx):
-        note = "This hub is not set up to read Reddit, so there are no posts: find leads with a web search instead."
-    elif not p["subreddits"]:
-        note = "No local subreddits are set: ask which ones cover their area (places_set_prefs), or find leads with a web search."
-    else:
-        for sub in p["subreddits"]:
-            try:
-                posts += await _reddit(ctx, f"/r/{sub}/top", LEADS_CACHE, t="week", limit=40)
-            except ToolError as e:
-                failed.append(f"r/{sub}: {e}")
+    p, picks = _prefs(ctx), _picks(ctx)
     recent = time.time() - 180 * 86400
-    return {"posts": sorted(posts, key=lambda x: -x["upvotes"])[:80], "note": note, "failed": failed,
+    return {"home_area": p["home"] and p["home"]["label"],
+            "travel": {"max_minutes": p["max_minutes"], "mode": p["mode"]}, "budget": p["budget"], "likes": p["likes"],
             "skip_recently_suggested": [x["name"] for x in picks if x["at"] > recent],
             "skip_been_or_disliked": [x["name"] for x in picks if x.get("been") or x.get("feedback") == "disliked"],
             "on_shortlist": [x["name"] for x in picks if x.get("saved") and not x.get("been")],
             "liked": [f"{x['name']} ({x['kind']})" for x in picks if x.get("feedback") == "liked"],
             "disliked": [f"{x['name']} ({x['kind']})" for x in picks if x.get("feedback") == "disliked"],
-            "prefs": {k: p[k] for k in ("max_minutes", "mode", "budget", "likes")}}
-
-
-async def _mentions(ctx: Ctx, name: str, subreddits: list[str]) -> dict:
-    """How much their local subreddits talked about a place in the last year. checked=False: could not look."""
-    nothing = {"posts": 0, "upvotes": 0, "top": [], "checked": False}
-    if not subreddits or not _has_reddit(ctx):
-        return nothing
-    try:
-        posts = await _reddit(ctx, f"/r/{'+'.join(subreddits)}/search", MENTIONS_CACHE, q=f'"{name}"', restrict_sr=1,
-                              sort="top", t="year", limit=25)
-    except ToolError:
-        return nothing
-    key = norm(name)
-    hits = [x for x in posts if key and key in norm(x["title"] + " " + x["text"])]
-    hits.sort(key=lambda x: (key not in norm(x["title"]), -x["upvotes"]))
-    return {"posts": len(hits), "upvotes": sum(x["upvotes"] for x in hits), "checked": True,
-            "top": [{"title": x["title"][:120], "url": x["url"], "upvotes": x["upvotes"]} for x in hits[:3]]}
+            **({} if p["home"] else {"note": "No home area yet: ask roughly where they live and save it with places_set_home."})}
 
 
 def _area(place: dict) -> str | None:
@@ -248,13 +175,12 @@ def _km(a: dict, b: dict) -> float:
     return 12742 * math.asin(math.sqrt(h))
 
 
-@connector.tool(READ, "Check one place before suggesting it. Looks it up in Google Places (open or closed, rating, "
-                      "price, travel time from their home base) and, where the hub can read Reddit, counts how "
-                      "much their local subreddits talk about it. kind is 'food' or 'activity'; near narrows the "
-                      "search to an area. Returns a card with an id, warnings, the evidence behind it, and a tier: "
-                      "'solid' (open, well rated, within reach, nothing thin), 'wildcard' (something is thin: say "
-                      "what), or 'drop' (closed or too far). 'evidence' with only Google in it is one source: "
-                      "find a second yourself before calling a place a sure thing.")
+@connector.tool(READ, "Check one place before suggesting it. Looks it up in Google Places: open or closed, rating, "
+                      "price, travel time from their home base. kind is 'food' or 'activity'; near narrows the search "
+                      "to an area. Returns a card with an id, warnings and a tier: 'solid' (open, well rated, within "
+                      "reach, nothing thin on Google), 'wildcard' (something is thin: say what), or 'drop' (closed or "
+                      "too far). Every card is checked against Google only (checked_with says so): find a second, "
+                      "independent source yourself before calling a place a sure thing.")
 async def vet(ctx: Ctx, name: str, kind: str, near: str = "") -> dict:
     name = name.strip()[:120]
     if kind not in KINDS:
@@ -279,11 +205,7 @@ async def vet(ctx: Ctx, name: str, kind: str, near: str = "") -> dict:
     minutes, estimated = (round(int(leg["duration"].rstrip("s")) / 60), False) if leg.get("duration") else (None, False)
     if minutes is None and place.get("location"):
         minutes, estimated = round(_km(origin, place["location"]) * PACE[p["mode"]]), True
-    reddit = await _mentions(ctx, name, p["subreddits"])
-    if reddit["checked"] and not reddit["posts"] and norm(gname) != key:
-        reddit = await _mentions(ctx, gname, p["subreddits"])
     rating, count = place.get("rating"), place.get("userRatingCount") or 0
-    talked_about = reddit["posts"] >= 1 and reddit["upvotes"] >= MIN_UPVOTES
 
     warnings = []
     if place.get("businessStatus") not in (None, "OPERATIONAL"):
@@ -296,12 +218,8 @@ async def vet(ctx: Ctx, name: str, kind: str, near: str = "") -> dict:
         warnings.append("few Google reviews")
     elif rating < 4.2:
         warnings.append(f"Google rating only {rating}")
-    if reddit["checked"] and not talked_about:
-        warnings.append("hardly mentioned on their local subreddits")
     closed = any(w.startswith("Google says") for w in warnings)
     tier = "drop" if closed or (minutes or 0) > p["max_minutes"] * 4 / 3 else "wildcard" if warnings else "solid"
-    # Google alone is one source. Without local talk to go with it, the lane has to find a second one itself.
-    evidence = ["Google"] + (["local subreddits"] if talked_about else [])
 
     card = {"id": slug(gname), "name": gname, "kind": kind, "area": near or _area(place),
             "address": place.get("shortFormattedAddress") or place.get("formattedAddress"),
@@ -309,8 +227,7 @@ async def vet(ctx: Ctx, name: str, kind: str, near: str = "") -> dict:
             "minutes": minutes, "minutes_estimated": estimated, "mode": p["mode"],
             "google": {"rating": rating, "reviews": count, "maps": place.get("googleMapsUri")},
             "website": place.get("websiteUri"), "summary": (place.get("editorialSummary") or {}).get("text"),
-            "reddit": {k: reddit[k] for k in ("posts", "upvotes", "top")} if reddit["checked"] else None,
-            "evidence": evidence, "tier": tier, "warnings": warnings,
+            "checked_with": CHECKED_WITH, "tier": tier, "warnings": warnings,
             "their_budget": p["budget"] or None}
     cards = ctx.get("cards", {})
     cards[card["id"]] = {"name": gname, "kind": kind, "maps": card["google"]["maps"], "area": card["area"], "at": int(time.time())}

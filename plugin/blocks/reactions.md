@@ -1,1 +1,1 @@
-Reactions: a reaction brings only the id of the message, so look it up; it counts for that one item. If its action needs a yes, the reaction is that yes: do the preview and the confirming call, then report. Other emoji: acknowledge, nothing more.
+Reactions: a reaction arrives as the emoji named above and brings only the message id, so look it up; it counts for that one item. If its action needs a yes, the reaction is that yes: do the preview and the confirming call, then report. Other emoji: acknowledge, nothing more.

@@ -12,7 +12,7 @@ One row per lane pack, core lanes first. The full pack, with its instructions, i
 | News | `news` | core | Knowledge | A short daily pick from the feeds and topics you follow, one story per message, tuned by what you react to. | news |
 | Reflect | `reflect` | core | Life | A weekly review, one step per message, that ends with next week's top three. | tasks |
 | Shopping | `shopping` | core | Home | Researches a purchase as far as its price deserves, watches prices, keeps your wishlist, and fills a cart for you to check. Pays only through a wallet you approve on your phone. | nothing |
-| Home | `home` | extra | Home | One grocery list on the Lanes hub, a nudge when staples run low, and optional prices and cart at Kroger-family stores in the US. | groceries |
+| Home | `home` | extra | Home | One grocery list that learns your staples and the products you buy, and fills a cart at your own store's website when you ask. You always check out yourself. | groceries |
 | Media | `media` | extra | Fun | For people who run their own media server with Overseerr or Jellyseerr: a few film and series picks with cover art, based on what you actually watch, and requests to that server. Needs the companion on your network. | media |
 | Money | `money` | extra | Life | For people who keep a budget in Actual Budget: answers questions about it, and a short weekly check on where the month stands. Needs the companion on your computer. | finance |
 | Outings | `outings` | extra | Fun | A few places to eat and things to do near you each week, each one checked before it's suggested. The Lanes hub it uses needs a Google Maps key. | places |
@@ -26,7 +26,7 @@ One row per lane pack, core lanes first. The full pack, with its instructions, i
 - **mail** (email): Gmail, Outlook
 - **files** (a place for notes and documents): Google Drive, OneDrive, Notion, Evernote, Lanes hub: notes
 - **news** (news sources): Lanes hub: news
-- **groceries** (a shopping list): Lanes hub: groceries
+- **groceries** (somewhere to keep a shopping list): Lanes hub: groceries (learns your staples), your notes home
 - **history** (your browsing history): Lanes hub: history (needs the companion on your computer)
 - **notes** (your own notes folder): Lanes hub: notes (needs the companion on your computer), Notion, Evernote
 - **media** (your media server): Lanes hub: media (needs the companion, and Overseerr or Jellyseerr on your network)
@@ -38,16 +38,16 @@ One row per lane pack, core lanes first. The full pack, with its instructions, i
 
 The last line of a channel's instructions. `doctor` compares against these. The hash covers only the text above a `Yours:` line, so a lane's own personal lines never make it stale.
 
-- `[lanes:daily v2 8aed6154]`
+- `[lanes:daily v3 38339c21]`
 - `[lanes:everything v1 009c7d0e]`
-- `[lanes:inbox v1 496c1638]`
-- `[lanes:library v2 911daabc]`
-- `[lanes:news v2 322f859f]`
+- `[lanes:inbox v1 2d371642]`
+- `[lanes:library v3 7284445a]`
+- `[lanes:news v2 cd3b321f]`
 - `[lanes:reflect v1 9cfe76e3]`
-- `[lanes:shopping v2 f51b589f]`
-- `[lanes:home v2 c64a75c8]`
-- `[lanes:media v2 09dd39d0]`
+- `[lanes:shopping v3 2e8348b4]`
+- `[lanes:home v3 fb036330]`
+- `[lanes:media v3 10bd6ef5]`
 - `[lanes:money v2 f21c45e3]`
-- `[lanes:outings v2 3f433c57]`
+- `[lanes:outings v3 d5b752e2]`
 - `[lanes:pet v1 cdb2e7a6]`
 - `[lanes:racing v1 d2bd5241]`

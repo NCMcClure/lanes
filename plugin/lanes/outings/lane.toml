@@ -1,6 +1,6 @@
 id = "outings"
 name = "Outings"
-version = 2
+version = 3
 tier = "extra"
 summary = "A few places to eat and things to do near you each week, each one checked before it's suggested. The Lanes hub it uses needs a Google Maps key."
 group = "Fun"
@@ -14,10 +14,10 @@ domains = ["{{hub}}"]
 
 [reactions]
 on = "a place"
-thumbs_up = "Save to shortlist"
-heart = "Been, liked it"
+thumbs_up = "Shortlist it"
+heart = "Been, liked"
 thumbs_down = "Not for me"
-question = "More detail"
+question = "Details"
 
 [[interview]]
 ask = "Roughly where are you based? A neighbourhood or a cross street is enough."

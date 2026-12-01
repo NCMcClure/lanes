@@ -24,8 +24,8 @@ label = "news sources"
 options = ["Lanes hub: news"]
 
 [capability.groceries]
-label = "a shopping list"
-options = ["Lanes hub: groceries"]
+label = "somewhere to keep a shopping list"
+options = ["Lanes hub: groceries (learns your staples)", "your notes home"]
 
 [capability.history]
 label = "your browsing history"

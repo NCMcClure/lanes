@@ -28,8 +28,18 @@ class Repo(unittest.TestCase):
             self.assertRegex(text.splitlines()[-1], rf"^\[lanes:{pack['id']} v\d+ [0-9a-f]{{8}}\]$")
             self.assertIn(f"`lanes:{pack['skill']}`", text)
 
-    def test_vocab_and_budget_reports_run(self):
+    def test_every_real_pack_composes_to_card_clean_text_unfilled_and_filled(self):
+        blocks = lanes.load_blocks(PLUGIN)
+        for pack in lanes.load_packs(PLUGIN):
+            text = lanes.compose(pack, blocks)
+            self.assertEqual(lanes.generated_problems(text), [], pack["id"])
+            self.assertEqual(lanes.generated_problems(lanes.fill(text)), [], pack["id"])
+            self.assertEqual(lanes.card_safe(text), text, pack["id"])
+
+    def test_vocab_report_runs(self):
         self.assertIsInstance(lanes.lint_vocabulary(PLUGIN), list)
+
+    def test_budget_is_clean(self):
         self.assertEqual(lanes.lint_budget(PLUGIN), [])
 
     def test_reference_files_carry_what_doctor_needs(self):
@@ -91,6 +101,10 @@ class Scratch(unittest.TestCase):
         body.write_text(body.read_text() + "\n" + "x" * lanes.INSTRUCTION_LIMIT)
         self.assertTrue(any("over the" in p for p in lanes.lint(self.plugin)))
 
+    def lint_of(self, *pids):
+        """Lint problems of the packs this test owns; the real packs may have their own."""
+        return [p for p in lanes.lint(self.plugin) if p.split(":")[0].split(" (")[0] in pids]
+
     def add(self, lane, top="", tables=""):
         toml = self.plugin / f"lanes/{lane}/lane.toml"
         text = toml.read_text()
@@ -120,7 +134,8 @@ class Scratch(unittest.TestCase):
                         '[[page]]\nname = "Up next"\nshows = "Picks and what is ready to watch"\nrefresh = "every evening"\npin = true\n')
         toml = (self.plugin / "lanes/media/lane.toml")
         toml.write_text(toml.read_text().replace('blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]\n', "", 1))
-        self.assertEqual(lanes.lint(self.plugin), [])
+        (self.plugin / "lanes/media/instructions.md").write_text("You suggest films and series to {{user}}.\n")
+        self.assertEqual(self.lint_of("media"), [])
         lanes.build(self.plugin)
         ref = (self.plugin / "skills/setup/references/lanes/media.md").read_text()
         self.assertIn("**Tier:** core", ref)
@@ -128,11 +143,17 @@ class Scratch(unittest.TestCase):
         self.assertIn("**Ask (`kinds`):** Films, series, or both? **Default:** Both", ref)
         self.assertIn("**Name:** Up next", ref)
         self.assertIn("**Pin:** yes", ref)
-        self.assertIn("Reactions on a pick: 👍 request it on their server; ❤️ seen and loved, more like this; "
-                      "👎 not for me; ❓ tell me more; ‼️ remind me tonight.\nA reaction brings only the id", ref)
+        line = ("Reactions on a pick: thumbs-up: request it on their server; heart: seen and loved, more like this; "
+                "thumbs-down: not for me; question mark: tell me more; double exclamation: remind me tonight.")
+        self.assertIn(line + "\nA reaction arrives as the emoji named above", ref)
+        self.assertIn("- 👍 **thumbs-up:** Request it on their server", ref)   # the reference may show the emoji
         composed = lanes.compose(next(p for p in lanes.load_packs(self.plugin) if p["id"] == "media"), lanes.load_blocks(self.plugin))
         self.assertNotIn("Films, series", composed)    # interview and page stay out of the channel text
         self.assertNotIn("Up next", composed)
+        self.assertIn(line, composed)
+        self.assertTrue(line.isascii())
+        self.assertEqual(lanes.generated_problems(composed), [])
+        self.assertEqual(lanes.card_safe(composed), composed)   # marker and all pass through unchanged
         catalog = (self.plugin / "skills/setup/references/catalog.md").read_text()
         rows = [l for l in catalog.splitlines() if l.startswith("| ") and "`" in l]
         tiers = ["core" if "| core |" in r else "extra" for r in rows]
@@ -177,29 +198,182 @@ class Scratch(unittest.TestCase):
         self.assertFalse([n for n in notes if n.startswith("reflect:")])
         self.assertIn("news: icon `newspaper` is not one of Duet's icons", notes)
         self.assertNotIn("news: color", "\n".join(notes))
-        self.assertEqual(lanes.lint(self.plugin), [])     # not a lint failure
+        self.assertEqual(self.lint_of("news", "reflect"), [])     # not a lint failure
         lanes.build(self.plugin)
         ref = (self.plugin / "skills/setup/references/lanes/reflect.md").read_text()
         self.assertIn("**Icon:** `sprout`", ref)
         self.assertIn("**Color:** `matcha`", ref)
 
+    def pad_news(self, room_left):
+        """The plain news fixture with its body padded so `room_left` stays free for `Yours:`, unfilled."""
+        self.plain("news")
+        news = lambda: next(p for p in lanes.load_packs(self.plugin) if p["id"] == "news")
+        composed = lanes.compose(news(), lanes.load_blocks(self.plugin))
+        body = self.plugin / "lanes/news/instructions.md"
+        pad = lanes.yours_room(composed) - room_left - 1   # minus one for the newline
+        body.write_text(body.read_text().rstrip() + "\n" + "y" * pad + "\n")
+        composed = lanes.compose(news(), lanes.load_blocks(self.plugin))
+        self.assertEqual(lanes.yours_room(composed), room_left)
+        return composed
+
     def test_budget_report(self):
-        body = self.plugin / "lanes/daily/instructions.md"
-        text = body.read_text()
-        composed = lanes.compose(next(p for p in lanes.load_packs(self.plugin) if p["id"] == "daily"), lanes.load_blocks(self.plugin))
-        pad = lanes.yours_room(composed) - lanes.YOURS_MIN + 9   # plus one newline
-        body.write_text(text.rstrip() + "\n" + "y" * pad + "\n")
+        self.pad_news(240)
         notes = lanes.lint_budget(self.plugin)
-        self.assertEqual(len(notes), 1)
-        self.assertIn("daily:", notes[0])
-        self.assertIn("leaving 240 for Yours:", notes[0])
-        self.assertFalse(any("daily" in p for p in lanes.lint(self.plugin)))   # still under 2,000: not a failure
+        news = [n for n in notes if n.startswith("news:")]
+        self.assertEqual(len(news), 1)
+        self.assertIn("leaving 240 for Yours:", news[0])
+
+    def test_lint_fails_a_pack_over_the_floor_only_when_filled(self):
+        composed = self.pad_news(lanes.YOURS_MIN)   # exactly at the floor, unfilled
+        filled = lanes.fill(composed)
+        self.assertLess(lanes.yours_room(filled), lanes.YOURS_MIN)
+        self.assertEqual(lanes.generated_problems(composed), [])
+        problems = self.lint_of("news")
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("news: filled with sample values", problems[0])
+        self.assertIn(f"leaving {lanes.yours_room(filled)} for Yours:", problems[0])
+
+    def test_lint_catches_card_rules_in_a_pack_and_a_block(self):
+        self.plain("news")
+        body = self.plugin / "lanes/news/instructions.md"
+        body.write_text(body.read_text() + "\nSay <title> \u2764\ufe0f\tthen [a]:b, caf\u00e9.\n")
+        (self.plugin / "blocks/report.md").write_text("Reports: <verdict> \u00b7 done.\n")   # used by no fixture
+        problems = "\n".join(self.lint_of("news", "blocks/report.md"))
+        for needle in ("`<title>`", "U+FE0F VARIATION SELECTOR-16", "a tab", "`]:`", "non-ASCII", "`\u00e9`"):
+            self.assertIn(needle, problems)
+        self.assertIn("blocks/report.md: Line 1: `<verdict>`", problems)
+        self.assertIn("`\u00b7` (U+00B7 MIDDLE DOT)", problems)
+
+    def test_card_rules_reference_is_generated_identical_and_checked(self):
+        lanes.build(self.plugin)
+        texts = {s: (self.plugin / "skills" / s / "references/card-rules.md").read_text() for s in lanes.CARD_SKILLS}
+        self.assertEqual(set(lanes.CARD_SKILLS), {"lane-start", "tune-lane", "add-lane", "doctor"})
+        self.assertEqual(len(set(texts.values())), 1)
+        text = texts["doctor"]
+        self.assertEqual(text, lanes.render_card_rules())
+        self.assertLess(len(text.splitlines()), 60)
+        for needle in ("1,999 at most", "under 2,000", "at most three tries", "\u2764\ufe0f heart", "`{words}`"):
+            self.assertIn(needle, text)
+        self.assertFalse((self.plugin / "skills/tune-lane/references/catalog.md").exists())   # no catalog there
+        target = self.plugin / "skills/tune-lane/references/card-rules.md"
+        target.write_text(text + "edited\n")
+        self.assertIn("skills/tune-lane/references/card-rules.md: stale or hand-edited, run build", lanes.check(self.plugin))
+        target.unlink()
+        self.assertIn("skills/tune-lane/references/card-rules.md: missing, run build", lanes.check(self.plugin))
 
     def test_lint_catches_private_data(self):
         (self.plugin / "skills/inbox/SKILL.md").write_text("Post to C0EXAMPLE99 on box.tail0abc12.ts.net.\n")   # privacy-scan: allow
         problems = "\n".join(lanes.lint(self.plugin))
         self.assertIn("chat workspace ID", problems)
         self.assertIn("private network name", problems)
+
+
+FAMILY = "\U0001F468\u200d\U0001F469\u200d\U0001F467"   # man ZWJ woman ZWJ girl
+KEYCAP = "1\ufe0f\u20e3"
+
+
+class Card(unittest.TestCase):
+    """The rules the instructions card refuses text on, and the mechanical repairs."""
+
+    def rules(self, text):
+        return lanes.card_problems(text)
+
+    def test_limit_is_under_2000(self):
+        self.assertEqual(lanes.INSTRUCTION_LIMIT, 1999)
+
+    def test_clean_text_passes(self):
+        self.assertEqual(self.rules("Plain text.\n- A line: with {braces} and [a] b.\nx < 3 and 4 > 2."), [])
+
+    def test_each_rule_alone(self):
+        cases = {
+            "`<what>`": "Line one.\nDo <what> now.",
+            "invisible": "Ok\u200bnow.",
+            "a tab": "One\ttwo.",
+            "`][`": "See [a][b].",
+            "over the 1999 limit": "x" * 2000,
+        }
+        for needle, text in cases.items():
+            problems = self.rules(text)
+            self.assertEqual(len(problems), 1, (needle, problems))
+            self.assertIn(needle, problems[0])
+        self.assertIn("Line 2", self.rules("Line one.\nDo <what> now.")[0])
+        self.assertIn("`]:`", self.rules("[a]: b")[0])
+        self.assertIn("`</`", self.rules("an </ end")[0])
+        self.assertEqual(self.rules("x" * 1999), [])
+        self.assertEqual(len(self.rules("\U0001F44D" * 1000)), 1)   # UTF-16: 2,000 units
+
+    def test_invisible_code_points_by_property(self):
+        for text, code in [(FAMILY, "U+200D"), (KEYCAP, "U+20E3"), ("\u270c\ufe0e", "U+FE0E"),
+                           ("abc\u200fdef", "U+200F"), ("co\u00adop", "U+00AD"), ("\ufeffhi", "U+FEFF"),
+                           ("a\u2066b\u2069", "U+2066"), ("flag\U000E0067", "U+E0067"),
+                           ("\U0001F44D\U0001F3FD", "U+1F3FD"), ("bell\x07", "U+0007"), ("a\x85b", "U+0085"),
+                           ("a\U000E0100b", "U+E0100"), ("a\u2028b", "U+2028")]:
+            problems = self.rules(text)
+            self.assertEqual(len(problems), 1, (text, problems))
+            self.assertIn(code, problems[0])
+            self.assertIn("invisible", problems[0])
+
+    def test_plain_emoji_and_accents_pass_the_card_but_not_generated_text(self):
+        # Decision: the card rule is about invisible code points, so a person's `Yours:` lines may
+        # hold names, other languages and a plain emoji; generated text must be printable ASCII.
+        for text in ("Zo\u00eb and Jos\u00e9 like caf\u00e9s.", "Nice \U0001F44D", "\u201cquoted\u201d"):
+            self.assertEqual(self.rules(text), [], text)
+            strict = lanes.generated_problems(text)
+            self.assertEqual(len(strict), 1, text)
+            self.assertIn("non-ASCII", strict[0])
+        self.assertEqual(lanes.generated_problems("Plain {words}.\n"), [])
+        self.assertEqual(len(lanes.generated_problems("x\u200by")), 1)   # invisible: one sentence, not two
+
+    def test_card_safe_repairs(self):
+        cases = {
+            "For you: <what to do> \u00b7 done when: </done>": "For you: {what to do} \u00b7 done when: {done}",
+            "a<b": "a< b",
+            "end </": "end < /",
+            "x < 3": "x < 3",
+            "One\ttwo": "One two",
+            "Ok\u200bnow\u00ad.": "Oknow.",
+            "Win \u203c\ufe0f": "Win double exclamation",
+            "ok\U0001F44Dfine": "ok thumbs-up fine",
+            "\u2764\ufe0f \U0001F44E \U0001F602 \u2753 \u203c": "heart thumbs-down laughing question mark double exclamation",
+            "\U0001F44D\U0001F3FD": "thumbs-up",
+            "[a][b] and [c]: d": "[a] [b] and [c] : d",
+            "a\r\nb\rc": "a\nb\nc",
+            "<a\u200b<b>": "< a{b}",
+        }
+        for raw, want in cases.items():
+            self.assertEqual(lanes.card_safe(raw), want, raw)
+
+    def test_card_safe_is_idempotent_and_leaves_only_length(self):
+        nasty = (f"Hi <name>,\tsee [x][y] and [z]: {FAMILY} {KEYCAP} \u270c\ufe0e \u200f\u00ad <b>bold</b> a<b "
+                 "\u2764\ufe0f\u203c\ufe0f\U0001F44D\U0001F3FB caf\u00e9\x07\r\n" + "y" * 2000)
+        once = lanes.card_safe(nasty)
+        self.assertEqual(lanes.card_safe(once), once)
+        problems = lanes.card_problems(once)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("over the 1999 limit", problems[0])
+        self.assertGreaterEqual(len(once), 2000)   # never shortened
+
+    def test_card_safe_keeps_markers(self):
+        for mark in ("[lanes:news v3 0123abcd]", "[lanes:home-2 v12 deadbeef +tuned]"):
+            self.assertEqual(lanes.card_safe(mark), mark)
+            self.assertEqual(lanes.card_problems(mark), [])
+
+    def test_reactions_render_in_ascii_words(self):
+        block = lanes.load_blocks(PLUGIN)["reactions"]
+        self.assertTrue(block.isascii())
+        pack = {"reactions": {"on": "a kickoff item", "thumbs_up": "Done", "exclaim": "Make it today's must-do"}}
+        text = lanes.render_reactions(pack, block)
+        self.assertTrue(text.startswith("Reactions on a kickoff item: thumbs-up: done; "
+                                        "double exclamation: make it today's must-do.\nA reaction arrives as the emoji"))
+        self.assertTrue(text.isascii())
+        self.assertEqual(lanes.generated_problems(text), [])
+
+    def test_blocks_are_card_clean_ascii(self):
+        for name, text in lanes.load_blocks(PLUGIN).items():
+            self.assertEqual(lanes.generated_problems(text), [], name)
+        asks = lanes.load_blocks(PLUGIN)["asks"]
+        self.assertIn("`For you: {what to do}; done when: {what will show it is done}`", asks)
+        self.assertEqual(set(lanes.PLACEHOLDER_RE.findall(asks)), {"{{user}}"})   # single braces are not placeholders
 
 
 class Instructions(unittest.TestCase):

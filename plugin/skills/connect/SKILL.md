@@ -7,7 +7,7 @@ description: Connect a Lanes hub (the optional server that provides sources Clau
 
 The hub is optional. Most of Lanes works without one: the front door, Daily, Reflect, Inbox,
 Pet and Shopping need only what Claude already connects to (a task app, mail and calendar, a
-place for notes, web search). Some other lanes need sources Claude has no connector for, and
+place for notes, web search), and Home can keep its list in the notes home. Some other lanes need sources Claude has no connector for, and
 those come from a Lanes hub: a small server that they, or someone they trust, runs. One hub,
 one address, many sources.
 
@@ -28,11 +28,16 @@ It looks like `https://something/mcp`.
      shared with other people, also the name its owner gave them). Never ask for the password
      in chat, and if they paste it, tell them to change it.
 3. Once connected, call `hub_status` and tell them in plain words which sources it offers and
-   which lanes each one unlocks (news: the News lane; groceries: the Home lane; places: the
+   which lanes each one unlocks (news: the News lane; groceries: the Home lane's list and
+   staples, optional, since Home can keep its list in the notes home without it; places: the
    Outings lane; history and notes: the Library lane, and notes can also be their notes home;
    media: the Media lane, which can also show cover art through `media_poster`; finance: the
    Money lane, which can also give a rough forecast of the next few months through
    `finance_project`; racing: the Sim Racing lane).
+   The hub links no store account: the Home lane fills a cart in Duet's own browser, where the
+   person signs in to their store themselves. The only account linked on the hub's `/account`
+   page is YouTube, for history (`history_link_account` gives the link); Reddit is never linked
+   there, since the Library lane reads it in Duet's browser if they opted in.
 4. Save in the setup record that a hub is connected, which sources it has, and its host name
    (the part of the address between `https://` and the next `/`), since lanes name it when
    they list sites to allow.

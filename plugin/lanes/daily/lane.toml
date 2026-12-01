@@ -1,6 +1,6 @@
 id = "daily"
 name = "Daily"
-version = 2
+version = 3
 tier = "core"
 summary = "A morning kickoff and an evening wrap, answered with one word or a reaction."
 group = "Life"
@@ -15,7 +15,7 @@ optional = ["calendar", "files"]
 on = "a kickoff item or nudge"
 thumbs_up = "Done"
 thumbs_down = "Skip today"
-exclaim = "Make it today's must-do"
+exclaim = "Today's must-do"
 
 [[interview]]
 ask = "When does your day usually start, and when does it wind down?"

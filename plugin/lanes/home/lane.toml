@@ -1,21 +1,21 @@
 id = "home"
 name = "Home"
-version = 2
+version = 3
 tier = "extra"
-summary = "One grocery list on the Lanes hub, a nudge when staples run low, and optional prices and cart at Kroger-family stores in the US."
+summary = "One grocery list that learns your staples and the products you buy, and fills a cart at your own store's website when you ask. You always check out yourself."
 group = "Home"
 color = "clay"
 icons = ["home", "food", "bag"]
 skill = "home"
 blocks = ["voice", "capture", "confirm", "reactions", "lane"]
 needs = ["groceries"]
-optional = ["tasks"]
+optional = ["files"]
 domains = ["{{hub}}"]
 
 [reactions]
-on = "a staples nudge"
-thumbs_up = "Add it to the list"
-thumbs_down = "Don't suggest it again"
+on = "a staple"
+thumbs_up = "Add it"
+thumbs_down = "Never suggest it"
 
 [[interview]]
 ask = "Who do you shop for?"
@@ -28,22 +28,27 @@ default = "Yes, in the afternoon"
 key = "nudges"
 
 [[interview]]
-ask = "Do you shop at a Kroger-family store and want prices, aisles and cart filling there?"
-default = "No, just the list"
+ask = "Which store do you shop at online? Any store with a website works: Kroger, Target, Walmart, Instacart or a local chain."
+default = "None yet, just keep the list"
 key = "store"
 
 [[interview]]
-ask = "Any brands or sizes you always buy?"
-default = "None yet, learn as we go"
-key = "brands"
+ask = "Pickup or delivery?"
+default = "Pickup"
+key = "fulfilment"
+
+[[interview]]
+ask = "Should I fill the cart at that store when you ask, or just keep the list?"
+default = "Fill the cart when I ask; I check out myself"
+key = "cart"
 
 [[page]]
 name = "Shopping list"
-shows = "The list grouped by aisle, and staples that are probably running low"
+shows = "The list grouped the way a store is usually walked, and staples that are probably running low"
 refresh = "when the list changes, at most once a day"
 pin = true
 
 [[routine]]
 name = "Staples check"
 when = "every afternoon"
-prompt = "Call the hub's pulse tool with lane 'home'. If wake is false, post nothing. Otherwise follow the lanes:home skill."
+prompt = "Call the hub's pulse tool with lane 'home'. If there is no hub or wake is false, post nothing. Otherwise follow the lanes:home skill. Never fill a cart from this routine."

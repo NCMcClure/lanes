@@ -14,8 +14,10 @@ internet can reach into it.
 
 ## The Lanes app
 
-1. Install it from the project's releases page (once a release exists): a `.msi` or `.exe` on
-   Windows, a `.dmg` on macOS, a `.deb`, `.rpm` or `.AppImage` on Linux. The installers aren't
+1. Install it from the project's releases page,
+   https://github.com/NCMcClure/lanes/releases/latest: the `.exe` (or `.msi`) on Windows, the
+   `aarch64` `.dmg` on an Apple silicon Mac or the `x64` `.dmg` on an Intel one, and a `.deb`,
+   `.rpm` or `.AppImage` on Linux. The installers aren't
    signed yet, so Windows SmartScreen and macOS will warn the first time; `docs/user-guide.md`
    says how to get past each.
 2. Ask whoever runs your hub for a pairing link (`lanes-hub device pair <name>` on their side) and
@@ -141,8 +143,8 @@ docstring at the top of `lanes_companion/api.py`. You'd only run it by hand to w
 | YouTube watch history from a Takeout file | Tested with a made-up file in the suite; **not yet with a real export** |
 | Pairing by link, the local API and `serve-ui` | Tested in the suite against the hub in-process, on a real loopback socket |
 | The Lanes app on Linux | The frozen companion was built and run on Linux, and the app shell was built and run in a Linux container, where it started the companion and the page reached it. The two have not been run together as one bundled install |
-| macOS and Windows | Paths are written from documentation, and the installers come from CI; **never run there** |
-| Installers | Built by `.github/workflows/app.yml` for Linux, macOS and Windows. **Unsigned** |
+| macOS and Windows | Paths are written from documentation, and the installers come from CI. The Apple silicon build has been installed and opened on a real Mac; **the Windows and Intel Mac builds have never been opened** |
+| Installers | Built by `.github/workflows/app.yml` for Linux, macOS (Apple silicon and Intel) and Windows; a `v` tag such as `v0.3.0` attaches them to a draft release. **Unsigned** |
 
 The first history sync sends the last 90 days (`first_sync_days` under `[history]` changes
 that). The hub keeps 400 days.

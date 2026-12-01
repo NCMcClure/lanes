@@ -1,6 +1,6 @@
 [project]
 name = "lanes-hub"
-version = "0.1.0"
+version = "0.3.0"
 description = "Connector hub for Lanes: a remote MCP server for data sources Claude has no stock connector for."
 license = "MIT"
 requires-python = ">=3.11"

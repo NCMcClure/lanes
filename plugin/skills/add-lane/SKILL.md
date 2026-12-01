@@ -42,8 +42,12 @@ questions: what the lane is for, and anything it must never do. Then draft:
      `confirm` when it can change anything outside the chat; `asks` when it will need things
      from them; `capture` when they'll drop fragments into it; `firstline` when it posts on its
      own; `reactions` when a reaction on its posts should mean something: write it as
-     `Reactions on <kind of post>: 👍 <meaning>; 👎 <meaning>.` followed on the next line by
-     the block's text without its own `Reactions:` label, the way the packs do.
+     `Reactions on <kind of post>: thumbs-up: <meaning>; thumbs-down: <meaning>.` followed on
+     the next line by the block's text without its own `Reactions:` label, the way the packs do.
+     Name each reaction in words, exactly these: thumbs-up, heart, thumbs-down, question mark,
+     double exclamation. Never the emoji itself: the card refuses most emoji.
+   - Plain printable ASCII only, as in the packs: letters, digits and ordinary punctuation, no
+     emoji, curly quotes or long dashes. The new channel posts this text on its card as written.
    - Last line: `[lanes:custom-<short-name> v1]`. No line may be exactly `Yours:`; that line
      is reserved for the person's own section.
 2. **Three interview questions**, each with a default, for what this lane most needs to know
@@ -58,6 +62,20 @@ Keep procedures out of the instructions. A long how-to goes in a note in their n
 the instructions point at it. Show the draft in plain words (what it will and won't do) and get
 a yes.
 
+### Before it goes in the brief
+
+The new channel posts the custom text on its instructions card exactly as you write it, and the
+card refuses some characters, so make it clean here rather than leave the new lane to retry:
+
+1. Read `references/card-rules.md`. It holds the rules the card enforces and the repairs, kept in
+   step with the card, so follow it rather than memory.
+2. Check the complete text (every paragraph and the last line) against each rule and the
+   plain-ASCII rule above, make the repairs without asking, and count the characters last: under
+   1,500.
+3. Their own words are theirs. When what they said holds an emoji, angle brackets or the like,
+   keep the meaning in plain words ("no horror films" for a skull emoji); never drop a preference
+   because of how it was typed.
+
 ## Create and hand over
 
 1. Create the channel with the tool that creates a channel (`create_project`): name, a
@@ -67,8 +85,8 @@ a yes.
    (checklist, calendar, email, dollarSign, chart, globe, mapPin, home, box, slides, folder,
    edit, search, heart, people, briefcase, book, plane, car, food, bag, gift, sprout, music)
    and colors (fig, coral, peach, clay, pencil, matcha, mineral, cloud, sky, heather).
-2. Write its brief into the setup record's Lane briefs and add the lane to the Lanes list as
-   `briefed`:
+2. Write its brief into the setup record's Lane briefs (a custom lane's text only after
+   **Before it goes in the brief**) and add the lane to the Lanes list as `briefed`:
 
    ```text
    Lanes brief

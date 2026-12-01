@@ -10,6 +10,9 @@
   `version` when the change is one existing users should be offered. The marker and `Yours:`
   contract (the hash covers only the fixed part above `Yours:`) is in the docstring of
   `tools/lanes.py`.
+- Pack text must pass the instructions card's rules (module docstring of `tools/lanes.py`):
+  plain printable ASCII, reactions written as words, under 2,000 characters. `lint` enforces
+  them on every pack, with placeholders filled and unfilled.
 - Nothing personal ships in `plugin/`: no names, IDs, hostnames or paths from the install this was
   generalized from. `python3 tools/privacy_scan.py` checks the whole repository and `lint` runs
   the same check on the plugin; add a new private word with `privacy_scan.py add <word>`, never

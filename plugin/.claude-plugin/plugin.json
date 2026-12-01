@@ -1,7 +1,7 @@
 {
   "name": "lanes",
   "displayName": "Lanes",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turns Claude Duet into a set of single-purpose channels (lanes): a front door that files whatever you drop on it, a daily kickoff and wrap, a weekly review, an inbox helper, news, notes and more you can add. Each lane sets up its own voice and rules in a short conversation, and answers to reactions.",
   "keywords": [
     "duet",

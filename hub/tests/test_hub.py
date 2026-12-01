@@ -12,7 +12,7 @@ from lanes_hub import net
 from lanes_hub.auth import OWNER
 from lanes_hub.config import Config
 from lanes_hub.connectors import groceries, news
-from lanes_hub.sdk import READ, WRITE, Connector, Ctx, ToolError
+from lanes_hub.sdk import READ, SAVE, WRITE, Connector, Ctx, ToolError
 from lanes_hub.server import build
 from lanes_hub.store import Store
 
@@ -346,41 +346,6 @@ def test_a_token_issued_for_another_resource_is_refused(tmp_path):
 
 
 # ---------------------------------------------------------------- groceries
-KROGER = {"KROGER_CLIENT_ID": "app-id", "KROGER_CLIENT_SECRET": "app-secret"}
-
-
-@pytest.fixture
-def kroger(monkeypatch):
-    """Stand in for the Kroger API; records every call."""
-    calls = []
-
-    async def fake(method, path, *, bearer="", basic=None, form=None, body=None):
-        calls.append({"method": method, "path": path, "bearer": bearer, "basic": basic, "form": form, "body": body})
-        if path == "/connect/oauth2/token":
-            assert basic == ("app-id", "app-secret")
-            if form["grant_type"] == "authorization_code" and form["code"] != "good-code":
-                raise ToolError("the store answered 400")
-            if form["grant_type"] == "refresh_token" and form["refresh_token"] != "refresh-1":
-                raise ToolError("the store answered 400")
-            kind = form["grant_type"]
-            return {"access_token": f"tok-{kind}", "refresh_token": "refresh-2" if kind != "client_credentials" else None,
-                    "expires_in": 1800}
-        if path.startswith("/locations"):
-            return {"data": [{"locationId": "70300123", "name": "Main St", "chain": "KROGER",
-                              "address": {"addressLine1": "1 Main St", "city": "Springfield"}}]}
-        if path.startswith("/products"):
-            return {"data": [{"productId": "0001111041700", "upc": "0001111041700", "brand": "Kroger", "description": "2% Milk",
-                              "aisleLocations": [{"description": "Dairy"}],
-                              "items": [{"size": "1 gal", "price": {"regular": 3.49, "promo": 2.99},
-                                         "fulfillment": {"curbside": True, "delivery": False}}]}]}
-        if path == "/cart/add":
-            return {}
-        raise AssertionError(path)
-    monkeypatch.setattr(groceries, "_kroger", fake)
-    groceries._app_token.clear()
-    return calls
-
-
 def test_the_list_adds_once_removes_and_records_what_was_bought(tmp_path):
     app, _ = make(tmp_path, auth="none", connectors=[groceries.connector])
     with TestClient(app, base_url=URL) as c:
@@ -418,83 +383,48 @@ def test_staples_come_from_repeat_buys_and_wake_the_home_lane_only_when_due(tmp_
         assert call(c, "pulse", {"lane": "home"})["wake"] is False          # already on the list
 
 
-def test_store_tools_say_so_plainly_when_the_hub_has_no_store_keys(tmp_path):
-    app, _ = make(tmp_path, auth="none", connectors=[groceries.connector])
+def test_the_usual_product_is_remembered_per_item_and_shown_with_the_list_and_staples(tmp_path):
+    app, store = make(tmp_path, auth="none", connectors=[groceries.connector])
+    now, day = time.time(), 86400
+    store.put_doc(OWNER, "groceries", "history", {"oat milk": [now - 30 * day, now - 20 * day, now - 10 * day]})
     with TestClient(app, base_url=URL) as c:
-        assert call(c, "groceries_store_status") == {"store_lookup": False, "store": None, "cart_linked": False}
-        for name, args in [("groceries_stores", {"zip_code": "90210"}), ("groceries_link_cart", {})]:
-            assert "not set up on this hub" in call(c, name, args)["error"]
+        call(c, "groceries_add", {"items": ["Oat milk", "2 lemons"]})
+        assert {i["name"]: i["usual"] for i in call(c, "groceries_items")["items"]} == {"Oat milk": "", "lemons": ""}
+        saved = call(c, "groceries_set_usual", {"item": "2  OAT milk", "usual": "Oatly\nBarista\t1L  " + "x" * 200})
+        assert saved["item"] == "oat milk" and saved["previous"] == ""
+        assert saved["usual"].startswith("Oatly Barista 1L x") and len(saved["usual"]) == groceries.USUAL_LEN
+        call(c, "groceries_set_usual", {"item": "oat milk", "usual": "Oatly Barista 1L"})
+        listed = {i["name"]: i for i in call(c, "groceries_items")["items"]}
+        assert listed["Oat milk"]["usual"] == "Oatly Barista 1L" and listed["lemons"]["usual"] == ""
+        assert call(c, "groceries_staples")["staples"][0]["usual"] == "Oatly Barista 1L"
+        call(c, "groceries_bought", {"items": ["oat milk"]})                      # kept once the item is bought
+        call(c, "groceries_add", {"items": ["oat milk"]})
+        assert call(c, "groceries_items")["items"][-1]["usual"] == "Oatly Barista 1L"
+        assert call(c, "groceries_set_usual", {"item": "oat milk", "usual": " "})["previous"] == "Oatly Barista 1L"
+        assert call(c, "groceries_items")["items"][-1]["usual"] == ""
+        assert "needs a name" in call(c, "groceries_set_usual", {"item": "  ", "usual": "anything"})["error"]
+        store.put_doc(OWNER, "groceries", "usual", {f"item {n}": "x" for n in range(groceries.MAX_USUAL)})
+        assert "too many" in call(c, "groceries_set_usual", {"item": "bread", "usual": "sourdough"})["error"]
+        assert call(c, "groceries_set_usual", {"item": "item 3", "usual": "y"})["previous"] == "x"   # changing one still works
 
 
-def test_store_search_needs_a_store_and_reuses_the_app_token(tmp_path, kroger):
-    app, _ = make(tmp_path, auth="none", connectors=[groceries.connector], settings=KROGER)
+def test_groceries_offers_only_read_and_save_tools_and_ignores_old_store_data(tmp_path):
+    kinds = {t.fn.__name__: t.kind for t in groceries.connector.tools}
+    assert set(kinds) == {"items", "add", "remove", "bought", "set_usual", "staples"}
+    assert set(kinds.values()) <= {READ, SAVE} and groceries.connector.accounts is None
+    assert not groceries.connector.routes
+    app, store = make(tmp_path, auth="none", connectors=[groceries.connector])
+    store.put_doc(OWNER, "groceries", "store", {"location_id": "70300123", "name": "Main St"})   # from the old store link
+    store.put_doc(OWNER, "groceries", "cart_token", {"access": "a", "refresh": "r", "expires": 0})
     with TestClient(app, base_url=URL) as c:
-        assert "zip_code" in call(c, "groceries_stores", {"zip_code": "9021"})["error"]
-        assert "no store chosen" in call(c, "groceries_search", {"term": "milk"})["error"]
-        found = call(c, "groceries_stores", {"zip_code": "90210"})["stores"][0]
-        assert found == {"location_id": "70300123", "name": "Main St", "chain": "KROGER", "address": "1 Main St, Springfield"}
-        call(c, "groceries_set_store", {"location_id": found["location_id"], "name": found["name"]})
-        milk = call(c, "groceries_search", {"term": "2% milk & more"})["products"][0]
-        assert milk["name"] == "Kroger 2% Milk" and milk["price"] == 2.99 and milk["on_sale"] and milk["pickup"]
-    assert [k["path"] for k in kroger].count("/connect/oauth2/token") == 1
-    assert "filter.term=2%25%20milk%20%26%20more&filter.locationId=70300123" in kroger[-1]["path"]
-
-
-def link(c, code="good-code"):
-    url = call(c, "groceries_link_cart")["open_this_link"]
-    query = parse_qs(urlparse(url).query)
-    assert query["redirect_uri"] == [f"{URL}/link/groceries/callback"] and query["scope"] == ["cart.basic:write"]
-    return query["state"][0], c.get("/link/groceries/callback", params={"state": query["state"][0], "code": code})
-
-
-def test_linking_a_cart_is_single_use_and_a_refused_code_links_nothing(tmp_path, kroger):
-    app, store = make(tmp_path, connectors=[groceries.connector], settings=KROGER)
-    with TestClient(app, base_url=URL) as c:
-        token = sign_in(c)["access_token"]
-        url = call(c, "groceries_link_cart", token=token)["open_this_link"]
-        state = parse_qs(urlparse(url).query)["state"][0]
-        assert c.get("/link/groceries/callback", params={"state": "made-up", "code": "good-code"}).status_code == 400
-        assert c.get("/login", params={"txn": state}).status_code == 400      # a store state is not a hub sign-in
-        bad = c.get("/link/groceries/callback", params={"state": state, "code": "stolen"})
-        assert bad.status_code == 502 and store.get_doc(OWNER, "groceries", "cart_token") is None
-        assert c.get("/link/groceries/callback", params={"state": state, "code": "good-code"}).status_code == 400
-
-        url = call(c, "groceries_link_cart", token=token)["open_this_link"]
-        state = parse_qs(urlparse(url).query)["state"][0]
-        ok = c.get("/link/groceries/callback", params={"state": state, "code": "good-code"})
-        assert ok.status_code == 200 and "linked" in ok.text
-        assert call(c, "groceries_store_status", token=token)["cart_linked"] is True
-        assert c.get("/link/groceries/callback", params={"state": state, "code": "good-code"}).status_code == 400
-
-
-def test_cart_adds_only_after_confirmation_and_refreshes_an_old_sign_in(tmp_path, kroger):
-    app, store = make(tmp_path, auth="none", connectors=[groceries.connector], settings=KROGER)
-    items = [{"upc": "0001111041700", "quantity": 2, "name": "2% Milk"}]
-    with TestClient(app, base_url=URL) as c:
-        assert "not linked" in call(c, "groceries_add_to_cart", {"items": items})["error"]
-        assert link(c)[1].status_code == 200
-        assert "upc" in call(c, "groceries_add_to_cart", {"items": [{"upc": "milk", "quantity": 1}]})["error"]
-        assert "quantity" in call(c, "groceries_add_to_cart", {"items": [{"upc": "0001111041700", "quantity": 500}]})["error"]
-
-        tok = store.get_doc(OWNER, "groceries", "cart_token")
-        store.put_doc(OWNER, "groceries", "cart_token", {**tok, "refresh": "refresh-1", "expires": time.time() - 5})
-        first = call(c, "groceries_add_to_cart", {"items": items})
-        assert first["status"] == "needs_confirmation" and first["preview"]["would_add"] == items
-        assert not [k for k in kroger if k["path"] == "/cart/add"]
-        assert store.get_doc(OWNER, "groceries", "cart_token")["refresh"] == "refresh-2"
-
-        done = call(c, "groceries_add_to_cart", {"items": items, "confirm": first["confirm"]})
-        assert done["added"] == items
-        sent = [k for k in kroger if k["path"] == "/cart/add"]
-        assert len(sent) == 1 and sent[0]["method"] == "PUT" and sent[0]["bearer"] == "tok-refresh_token"
-        assert sent[0]["body"] == {"items": [{"upc": "0001111041700", "quantity": 2, "modality": "PICKUP"}]}
-
-        store.put_doc(OWNER, "groceries", "cart_token", {"access": "x", "refresh": "dead", "expires": 0})
-        assert "run out" in call(c, "groceries_add_to_cart", {"items": items})["error"]
-        assert store.get_doc(OWNER, "groceries", "cart_token") is None
+        assert call(c, "groceries_add", {"items": ["eggs"]})["added"] == ["eggs"]
+        listed = call(c, "groceries_items")
+        assert list(listed) == ["items"] and listed["items"][0]["name"] == "eggs" and listed["items"][0]["usual"] == ""
+        assert c.get("/link/groceries/callback", params={"state": "s", "code": "c"}).status_code == 404
+    assert store.get_doc(OWNER, "groceries", "cart_token") is not None        # left alone, never deleted silently
 
 
 def test_source_settings_come_from_the_environment_without_the_hub_prefix(monkeypatch, tmp_path):
-    monkeypatch.setenv("LANES_KROGER_CLIENT_ID", "abc")
+    monkeypatch.setenv("LANES_EXAMPLE_API_KEY", "abc")
     monkeypatch.setenv("LANES_HUB_DATA", str(tmp_path))
-    assert Config.from_env().settings == {"KROGER_CLIENT_ID": "abc"}
+    assert Config.from_env().settings == {"EXAMPLE_API_KEY": "abc"}

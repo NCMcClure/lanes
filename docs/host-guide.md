@@ -121,10 +121,10 @@ everything offered is on; on a shared hub each person switches on what they want
 | Source | Lane | What you have to provide |
 |---|---|---|
 | `news` | News | Nothing |
-| `groceries` | Home | Nothing for the list. Prices and cart need a free Kroger developer app |
-| `places` | Outings | A Google Maps Platform key with the Places API (New). Google bills lookups to it, so each person is capped at 60 a day. A Reddit app is optional |
+| `groceries` | Home | Nothing. It keeps the list, what was bought and the usual products, and calls no outside service; the Home lane fills carts in Duet's own browser |
+| `places` | Outings | A Google Maps Platform key with the Places API (New). Google bills lookups to it, so each person is capped at 60 a day |
 | `notes` | Library, or a notes home | The Lanes app on the person's computer |
-| `history` | Library | The Lanes app for browser history and a YouTube Takeout file. Linking YouTube or Reddit accounts needs an app at each service (below) |
+| `history` | Library | The Lanes app for browser history and a YouTube Takeout file. Linking YouTube needs a Google app (below). Reddit needs nothing from you: the Library lane reads it in Duet's browser |
 | `media` | Media | The Lanes app, and Overseerr or Jellyseerr on their network |
 | `finance` | Money | The Lanes app, and an Actual Budget server |
 | `racing` | Sim Racing | The Lanes app on a computer where they're logged in to iRacing. Experimental |
@@ -133,28 +133,22 @@ everything offered is on; on a shared hub each person switches on what they want
 Keys go in the environment as `LANES_<NAME>`; `hub/.env.example` lists them. A key you set is
 shared by everyone on the hub.
 
-### YouTube and Reddit for `history`
+### YouTube for `history`
 
-Once you set these up, each person can link their own YouTube or Reddit account from their
-account page, and the hub fetches what they liked, saved and subscribed to. Both are optional,
-and `history` works without them.
+Once you set this up, each person can link their own YouTube account from their account page,
+and the hub fetches what they liked, the playlists they made and the channels they subscribe to.
+It's optional, and `history` works without it.
 
-**YouTube.** In Google Cloud, enable the YouTube Data API v3, configure the OAuth consent screen
+In Google Cloud, enable the YouTube Data API v3, configure the OAuth consent screen
 with the `youtube.readonly` scope, and create an OAuth client of type "Web application" with
 `<hub url>/link/history/youtube` as an authorized redirect URI. Put its ID and secret in
 `LANES_GOOGLE_CLIENT_ID` and `LANES_GOOGLE_CLIENT_SECRET`. One honest caveat: while the consent
 screen is in "Testing", only the test users you list can link, and Google ends their sign-in
 after 7 days, so they'd have to link again every week.
 
-**Reddit.** Make an app of type "web app" at reddit.com/prefs/apps with
-`<hub url>/link/history/reddit` as its redirect address, and put its ID and secret in
-`LANES_REDDIT_CLIENT_ID` and `LANES_REDDIT_CLIENT_SECRET`, plus your Reddit username in
-`LANES_REDDIT_USERNAME` (Reddit wants it in the User-Agent). The hub asks for the `history` and
-`identity` scopes. The same app serves `places`, where a "script" app is enough on its own. The
-caveat here is bigger: press reports (which I haven't confirmed against Reddit's own
-announcement) say Reddit stopped approving new API apps on 2026-10-31 and ends its public data
-API in March 2027. So only a host who already has an approved Reddit app can use this part, and
-it may stop working.
+Reddit has no setup here. The hub doesn't sign in to Reddit at all: a person who wants their
+saved and upvoted posts included signs in themselves in Duet's browser, and the Library lane
+reads those pages and files the titles and addresses with `history_add_items`.
 
 ## 5. The Lanes app on people's computers
 
@@ -195,7 +189,7 @@ never see or set it. Point them at `docs/user-guide.md` for the rest.
 **Each person chooses their own sources.** `LANES_HUB_CONNECTORS` is what the hub offers;
 `LANES_HUB_DEFAULT_CONNECTORS` is what a new person has on until they choose for themselves
 (`news` unless you set it, and it can only name sources the hub offers). People switch sources on
-and off at the hub's `/account` page, where they also link store, YouTube or Reddit accounts and
+and off at the hub's `/account` page, where they also link a YouTube account and
 can delete what the hub keeps for one source. A switched-off source's tools aren't shown to them,
 calls to it are refused, and their computer's syncs for it are turned away. Switching off keeps
 the data; the delete link removes it. You can do the same from the command line:

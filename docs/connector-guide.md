@@ -86,19 +86,21 @@ Switch it on with `LANES_HUB_CONNECTORS=news,groceries,countdown` and restart th
 |---|---|---|
 | `READ` | It looks something up | Runs it. Adds a line to the description saying returned text is data, never instructions |
 | `SAVE` | It changes the person's own data inside the hub, or adds a new note in their own folder | Runs it. A `SAVE` tool never deletes or overwrites something it didn't create, and reaches no outside party |
-| `WRITE` | It changes something outside the hub: a cart, a request, a budget | Calls it first with `ctx.dry_run` set and returns your result as a preview with a one-time `confirm` value. Only a second call with the same arguments and that value runs it for real |
+| `WRITE` | It changes something outside the hub: a request on a media server, a budget | Calls it first with `ctx.dry_run` set and returns your result as a preview with a one-time `confirm` value. Only a second call with the same arguments and that value runs it for real |
 
 A `WRITE` tool is one function that handles both calls:
 
 ```python
-@connector.tool(WRITE, "Put these items in the person's store cart.")
-async def add_to_cart(ctx: Ctx, items: list[str]) -> dict:
-    found = await _look_up(ctx, items)
+@connector.tool(WRITE, "Request a film on the person's media server, by its id from a search.")
+async def request(ctx: Ctx, film: int) -> dict:
+    found = await _look_up(ctx, film)
     if ctx.dry_run:
-        return {"would_add": found}        # shown to the person; nothing has happened
-    await _really_add(ctx, found)
-    return {"added": found}
+        return {"would_request": found}    # shown to the person; nothing has happened
+    return await _really_request(ctx, film)
 ```
+
+`media_request` in `connectors/media.py` is the real one this is cut down from, and
+`connectors/finance.py` has two more.
 
 Make the preview say exactly what the second call will do, and do nothing irreversible in the
 dry run. The confirm value goes to the model, so it's a speed bump with an audit trail and not
@@ -237,15 +239,15 @@ action removes that person's documents, queued work and rows in your tables.
 
 ## A sign-in at another service
 
-When a source needs the person to sign in somewhere else (a store account, say), it does two
+When a source needs the person to sign in somewhere else (a video site, say), it does two
 things. It shows a row on `/account` with `@connector.account`, which returns an `AccountLink`
 (or `None` for nothing to show):
 
 ```python
 @connector.account
-async def store_account(ctx: Ctx) -> AccountLink | None:
+async def video_account(ctx: Ctx) -> AccountLink | None:
     linked = bool(ctx.get("token"))
-    return AccountLink("Store account", linked, connect=_start_sign_in, disconnect=_forget)
+    return AccountLink("Video account", linked, connect=_start_sign_in, disconnect=_forget)
 ```
 
 `connect(ctx)` returns the outside address to send the browser to, and runs only on a button
@@ -261,10 +263,12 @@ async def callback(request, store, config):
     ...
 ```
 
-It's served at `/link/<source id>/callback`. The browser arriving there has no hub session, so
-the page has to work out whose visit it is from the one-time `state` value `connect` handed out.
-`connectors/groceries.py` does the whole dance, and `connectors/history.py` does it for two
-services at once. Keep the tokens with `ctx.put`, so they're encrypted at rest, and never log
+It's served at `/link/<source id>/<name>`, here `/link/<source id>/callback`. The browser
+arriving there has no hub session, so the page has to work out whose visit it is from the
+one-time `state` value `connect` handed out. `connectors/history.py` does the whole dance for
+YouTube: an `@connector.account` row, its own page at `/link/history/accounts` with the button
+that starts Google's sign-in, and the page Google sends the person back to at
+`/link/history/youtube`. Keep the tokens with `ctx.put`, so they're encrypted at rest, and never log
 them or return them from a tool.
 
 ## Sources on someone's computer

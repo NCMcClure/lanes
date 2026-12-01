@@ -116,15 +116,6 @@ def test_a_single_owner_hub_has_no_invitations_and_a_shared_one_refuses_unsafe_s
 
 # ---------------------------------------------------------------- places
 
-def post(title, upvotes, text=""):
-    return {"data": {"title": title, "permalink": f"/r/localfood/comments/{upvotes}/", "subreddit": "localfood", "selftext": text,
-                     "score": upvotes, "num_comments": 3}}
-
-
-POSTS = [post("The breakfast burrito at Corner Diner is underrated", 40), post("Where do you take visitors?", 12, "Corner Diner, every time."),
-         {"data": {"title": "Weekly thread", "permalink": "/x/", "stickied": True, "score": 1}}]
-
-
 def place(name, minutes, rating=4.6, reviews=900, status="OPERATIONAL", lat=1.0):
     return ({"id": name, "displayName": {"text": name}, "shortFormattedAddress": "1 Main St", "rating": rating,
              "userRatingCount": reviews, "businessStatus": status, "googleMapsUri": f"https://maps.example/{name}",
@@ -147,19 +138,8 @@ def town(tmp_path, monkeypatch):
             return {"places": [{"displayName": {"text": "Old Town"}, "formattedAddress": "Old Town, Springfield", "location": {"latitude": 1.0, "longitude": 1.0}}]}
         hits = [v for k, v in known.items() if k in body["textQuery"].lower()]
         return {"places": [h[0] for h in hits], "routingSummaries": [h[1] for h in hits]}
-
-    async def fake_http(method, url, **kw):
-        if url.endswith("/access_token"):
-            assert kw["auth"] == ("RID", "RSECRET")
-            return {"access_token": "RTOKEN", "expires_in": 3600}
-        assert url.startswith("https://oauth.reddit.com/r/localfood/") and kw["headers"]["Authorization"] == "Bearer RTOKEN"
-        if url.endswith("/search") and "corner" not in kw["params"]["q"].lower():
-            return {"data": {"children": []}}
-        return {"data": {"children": POSTS}}
     monkeypatch.setattr(places, "_post", fake_post)
-    monkeypatch.setattr(places, "_http", fake_http)
-    places._cache.clear()
-    places._reddit_token.clear()
+    # Settings an older hub used for Reddit are ignored: nothing here may reach Reddit or anywhere else.
     app, store = make(tmp_path, auth="none", connectors=[places.connector],
                       settings={"GOOGLE_MAPS_KEY": "MAPSKEY", "REDDIT_CLIENT_ID": "RID", "REDDIT_CLIENT_SECRET": "RSECRET"})
     with TestClient(app, base_url=URL) as client:
@@ -173,19 +153,19 @@ def test_places_says_plainly_when_the_hub_has_no_maps_key(tmp_path):
         assert "no Google Maps key" in call(client, "places_set_home", {"place": "Old Town"})["error"]
 
 
-def test_a_place_is_vetted_against_distance_rating_and_local_talk(town):
+def test_a_place_is_vetted_against_distance_and_rating_and_the_card_says_google_is_one_source(town):
     client, store, asked = town
     assert "home base" in call(client, "places_vet", {"name": "Corner Diner", "kind": "food"})["error"]
     assert call(client, "places_set_home", {"place": "Old Town"}) == {"home": "Old Town, Springfield"}
-    call(client, "places_set_prefs", {"max_minutes": 20, "subreddits": ["r/localfood"], "likes": "diners, calm places"})
-    assert "not a subreddit" in call(client, "places_set_prefs", {"subreddits": ["local food!"]})["error"]
+    call(client, "places_set_prefs", {"max_minutes": 20, "likes": "diners, calm places"})
 
     good = call(client, "places_vet", {"name": "corner diner", "kind": "food"})
     assert good["tier"] == "solid" and good["minutes"] == 9 and good["warnings"] == []
-    assert good["reddit"]["posts"] == 2 and good["reddit"]["upvotes"] == 52 and good["evidence"] == ["Google", "local subreddits"]
+    assert good["checked_with"].startswith("Google Places only") and "second" in good["checked_with"]
+    assert "reddit" not in good and "evidence" not in good
     assert asked[-1]["routingParameters"]["travelMode"] == "DRIVE"
     thin = call(client, "places_vet", {"name": "New Spot", "kind": "food"})
-    assert thin["tier"] == "wildcard" and "few Google reviews" in thin["warnings"] and thin["evidence"] == ["Google"]
+    assert thin["tier"] == "wildcard" and "few Google reviews" in thin["warnings"]
     assert call(client, "places_vet", {"name": "Far Cafe", "kind": "food"})["tier"] == "drop"
     assert call(client, "places_vet", {"name": "Shut Inn", "kind": "food"})["tier"] == "drop"
     assert "nothing called" in call(client, "places_vet", {"name": "Nowhere", "kind": "food"})["error"]
@@ -193,8 +173,9 @@ def test_a_place_is_vetted_against_distance_rating_and_local_talk(town):
 
 def test_suggestions_are_remembered_so_they_are_not_repeated_and_replies_shape_the_next_ones(town):
     client, store, _ = town
+    assert "places_set_home" in call(client, "places_leads")["note"]
     call(client, "places_set_home", {"place": "Old Town"})
-    call(client, "places_set_prefs", {"subreddits": ["localfood"]})
+    call(client, "places_set_prefs", {"mode": "walk", "max_minutes": 30, "budget": "$15-40", "likes": "noodles"})
     assert "vet it first" in call(client, "places_mark_suggested", {"ids": ["corner-diner"]})["error"]
     for name in ("Corner Diner", "New Spot"):
         call(client, "places_vet", {"name": name, "kind": "food"})
@@ -202,31 +183,23 @@ def test_suggestions_are_remembered_so_they_are_not_repeated_and_replies_shape_t
     call(client, "places_save", {"place": "new spot"})
     call(client, "places_feedback", {"place": "Corner Diner", "signal": "liked", "note": "great burrito"})
     leads = call(client, "places_leads")
-    assert len(leads["posts"]) == 2 and leads["skip_recently_suggested"] == ["Corner Diner", "New Spot"]
+    assert leads["home_area"] == "Old Town, Springfield" and leads["travel"] == {"max_minutes": 30, "mode": "walk"}
+    assert leads["budget"] == "$15-40" and leads["likes"] == "noodles" and "note" not in leads and "posts" not in leads
+    assert leads["skip_recently_suggested"] == ["Corner Diner", "New Spot"]
     assert leads["liked"] == ["Corner Diner (food)"] and leads["on_shortlist"] == ["New Spot"]
     assert leads["skip_been_or_disliked"] == ["Corner Diner"]
     short = call(client, "places_shortlist")
     assert [p["name"] for p in short["shortlist"]] == ["New Spot"] and short["recent"][0]["note"] == "great burrito"
 
 
-def test_without_reddit_keys_places_still_vets_and_says_what_it_could_not_check(tmp_path, monkeypatch):
-    async def fake_post(key, body, fields):
-        hit = place("Corner Diner", 9)
-        return {"places": [hit[0]], "routingSummaries": [hit[1]]}
-
-    async def no_reddit(*a, **kw):
-        raise AssertionError("Reddit must not be called without keys")
-    monkeypatch.setattr(places, "_post", fake_post)
-    monkeypatch.setattr(places, "_http", no_reddit)
-    app, _ = make(tmp_path, auth="none", connectors=[places.connector], settings={"GOOGLE_MAPS_KEY": "MAPSKEY"})
-    with TestClient(app, base_url=URL) as client:
-        call(client, "places_set_home", {"place": "Old Town"})
-        call(client, "places_set_prefs", {"subreddits": ["localfood"]})
-        card = call(client, "places_vet", {"name": "Corner Diner", "kind": "food"})
-        assert card["tier"] == "solid" and card["reddit"] is None and card["evidence"] == ["Google"]
-        leads = call(client, "places_leads")
-        assert leads["posts"] == [] and "web search" in leads["note"]
-        assert call(client, "places_prefs")["reddit_available"] is False
+def test_a_subreddits_list_saved_by_an_older_hub_is_no_longer_shown_or_kept(town):
+    client, store, _ = town
+    store.put_doc(OWNER, "places", "prefs", {"max_minutes": 15, "subreddits": ["localfood"]})
+    shown = call(client, "places_prefs")
+    assert "subreddits" not in shown and "reddit_available" not in shown and shown["max_minutes"] == 15
+    assert "subreddits" not in call(client, "places_set_prefs", {"subreddits": ["localfood"]})   # no longer a setting
+    call(client, "places_set_prefs", {"likes": "tea"})
+    assert store.get_doc(OWNER, "places", "prefs") == {"max_minutes": 15, "likes": "tea"}
 
 
 def test_place_lookups_stop_at_the_daily_allowance(town, monkeypatch):

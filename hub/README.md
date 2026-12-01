@@ -14,19 +14,19 @@ Todoist connectors already cover those.
 | Sign-in (OAuth 2.1 with PKCE, dynamic client registration, rotating refresh tokens) | Working, tested |
 | Connector SDK (READ / SAVE / WRITE tools, previews with one-time confirm values, audit log) | Working, tested |
 | `news` source (RSS/Atom feeds and topic searches, de-duplication, feedback, preferences) | Working, tested |
-| `groceries` source: one shopping list, staples learned from what gets bought | Working, tested |
-| `groceries` store lookup and cart (Kroger-family stores) | Tested against a stand-in for Kroger's API only, **never against the real one** |
+| `groceries` source: one shopping list, staples learned from what gets bought, the usual product per item (`groceries_set_usual`). No outside calls | Working, tested |
 | Companion sync (device tokens, queued additions, live relay) with the `notes` and `history` sources | Working, tested end to end with the real companion |
 | Pairing links for the Lanes app (`lanes-hub device pair`, a one-time code traded for the device token) | Tested in the suite with the hub in-process and the companion's local API on a real loopback socket. **Not yet paired from the desktop app against a real hub** |
 | `media` source (taste signals, search, requests through Overseerr or Jellyseerr) | Tested with stand-in services, and read paths run against a real Jellyseerr, Tautulli, Radarr and Sonarr. **A real request has not been placed** |
 | `media_poster` (cover art handed to the model as data, fetched by the companion) | Tested in the suite against stand-ins only |
 | `finance` source (Actual Budget: accounts, transactions, a month, two optional changes) | Read paths checked against a real budget and matched an existing tool to the cent. **The two changes have only run against a stand-in** |
 | `finance_project` (a rough forecast for the next few months, worked out on the person's computer) | Tested in the suite against an invented budget with round numbers |
-| `history` from linked YouTube and Reddit accounts | Tested against one stand-in for Google and Reddit behind the hub's real requests. **Never run against YouTube or Reddit** |
+| `history` from a linked YouTube account | Tested against a stand-in for Google behind the hub's real requests. **Never run against YouTube** |
+| `history_add_items` (Reddit saved and upvoted posts the Library lane read in Duet's browser) | Tested in the suite. **Never fed by a real browser read** |
 | `history` from a Google Takeout file (YouTube watch history, read by the companion) | Tested in the suite with a made-up file |
 | `pulse` (lets a scheduled check stay silent unless something is worth saying) | Working, tested |
 | Docker image and Compose file | Built and started once; sign-in metadata and the health check answered |
-| `places` source (Google Places lookups with travel time, a shortlist, feedback) | Lookups run against the real Places API. The optional Reddit part is **tested against a stand-in only** |
+| `places` source (Google Places lookups with travel time, a shortlist, feedback; the lane finds leads itself) | Lookups run against the real Places API |
 | `racing` source (iRacing results, ratings, schedule, telemetry takeaways). Experimental | Run end to end against a real iRacing account from a Chrome sign-in on Linux. **The Firefox path has only read a test profile** |
 | Single-owner mode | Working, in daily use |
 | Shared mode (several people, invitations, per-person data) | Tested in the suite, including two people who cannot see each other's data. **Never run for real people** |
@@ -81,10 +81,7 @@ key, Postgres and sharing step by step.
 | `LANES_HUB_DATABASE_URL` | unset (SQLite) | A `postgresql://` address to keep the rows in Postgres. Needs the `postgres` extra (`uv sync --extra postgres`; the Docker image has it) |
 | `LANES_HUB_KEY` | unset | The encryption key: 32 random bytes in base64 (`lanes-hub key new` prints one) |
 | `LANES_HUB_KEY_FILE` | `<LANES_HUB_DATA>/hub.key` | A file holding the key, used when `LANES_HUB_KEY` is unset. Made on first start if missing and the database holds nothing encrypted |
-| `LANES_KROGER_CLIENT_ID`, `LANES_KROGER_CLIENT_SECRET` | unset | Switch on store lookup and the cart for `groceries` |
 | `LANES_GOOGLE_MAPS_KEY` | unset | Needed by `places`: a Google Maps Platform key with the Places API (New) enabled. Google bills lookups to it, so each person gets 60 a day |
-| `LANES_REDDIT_CLIENT_ID`, `LANES_REDDIT_CLIENT_SECRET` | unset | Optional. For `places` a "script" app from reddit.com/prefs/apps is enough; for linking Reddit in `history` it has to be a "web app" with `<LANES_HUB_URL>/link/history/reddit` as its redirect address |
-| `LANES_REDDIT_USERNAME` | unset | The Reddit username of whoever registered the app, for the User-Agent Reddit asks for |
 | `LANES_GOOGLE_CLIENT_ID`, `LANES_GOOGLE_CLIENT_SECRET` | unset | Optional for `history`: an OAuth client of type "Web application" with `<LANES_HUB_URL>/link/history/youtube` as a redirect URI, the YouTube Data API v3 enabled and the `youtube.readonly` scope on the consent screen |
 
 In Docker's `.env` there are also `COMPOSE_PROFILES=postgres` and `POSTGRES_PASSWORD`, which start
@@ -127,10 +124,10 @@ Everything a source keeps is filed under the person it belongs to, and every too
 the person whose sign-in it carries. Each person chooses their own sources at `/account`, out of
 the ones in `LANES_HUB_CONNECTORS`; until they do, `LANES_HUB_DEFAULT_CONNECTORS` decides. A
 switched-off source's tools are not listed to them, calls to it are refused, `pulse` skips its
-gates and their companion's syncs for it are refused. The same page links outside accounts
-(a store, YouTube, Reddit) and deletes what the hub keeps for one source. `lanes-hub user sources`
-does the switching from the command line. What's shared is the hub itself and any keys you gave
-it (the store lookup, the maps key), which everyone's lookups are billed to.
+gates and their companion's syncs for it are refused. The same page links a YouTube account and
+deletes what the hub keeps for one source. `lanes-hub user sources` does the switching from the
+command line. What's shared is the hub itself and any keys you gave it (the maps key, the Google
+sign-in app), and everyone's place lookups are billed to the maps key.
 
 If you host for other people, they are trusting you with whatever they sync. You hold the
 encryption key, so you can read everything the hub keeps; their synced notes and browsing
@@ -164,11 +161,12 @@ What the hub keeps differs by source:
 - **Notes and history:** a copy (the notes' text; visited addresses and titles, including
   YouTube watches from a Takeout file), so they can be searched while the computer is off. History
   is kept for about 400 days. The copy is not encrypted, because the database has to search it.
-- **YouTube and Reddit, if linked:** liked videos, playlists and subscriptions (titles, channel
-  names, addresses); saved and upvoted posts and comments (titles, subreddit, address, never
-  authors or text). The sign-in tokens are encrypted. Unlinking forgets them and asks the service
-  to revoke them; what was fetched stays until the person deletes the source's data at
-  `/account`.
+- **YouTube, if linked:** liked videos, playlists and subscriptions (titles, channel names,
+  addresses). The sign-in tokens are encrypted. Unlinking forgets them and asks Google to revoke
+  them; what was fetched stays until the person deletes the source's data at `/account`.
+- **Reddit, if the person opted in:** the saved and upvoted posts and comments the Library lane
+  read in Duet's browser and filed with `history_add_items`: a title, an address rebuilt from the
+  post or comment id, and the subreddit, never authors or text. The hub holds no Reddit sign-in.
 - **Media:** a snapshot of what was watched and a pool of candidates, plus which titles were
   suggested and how they landed, and up to 60 recently used posters. Searches and requests are
   relayed live.
@@ -181,26 +179,15 @@ What the hub keeps differs by source:
 
 `places` needs no companion. It keeps a home base (as vague as the person likes: a neighbourhood
 is enough), their preferences, and which places were suggested, saved, visited or disliked.
+`groceries` needs no companion either: it keeps the list, when each thing was bought and the
+usual product for each item, holds no store account and makes no outside calls.
 
-### YouTube and Reddit in history (optional)
+### YouTube in history (optional)
 
-Each person links their own accounts from `/account`, once the host has set up an app at each
-service (the settings above; `.env.example` has the steps). Two caveats. A Google app whose
-consent screen is left in "Testing" only lets the test users you list link, and Google ends their
-sign-in after 7 days. And press reports, which I haven't confirmed against Reddit's own
-announcement, say Reddit stopped approving new API apps on 2026-10-31 and ends its public data
-API in March 2027, so only a host who already has an approved Reddit app can use that part, and
-it may stop working.
-
-### Store lookup for groceries (optional)
-
-The shopping list and staples need nothing. Prices, aisles and the cart work for Kroger-family
-stores in the US (Kroger, Ralphs, Fred Meyer, King Soopers, Smith's and the rest), and need a
-free developer app: create one at developer.kroger.com with the Products and Cart APIs, register
-`<LANES_HUB_URL>/link/groceries/callback` as its redirect address, and put its ID and secret in
-the two settings above. Each person links their store account from `/account`. Kroger's public
-API can add to a cart and nothing else, so the hub can't read a cart, remove from it or check
-out.
+Each person links their own account from `/account`, once the host has set up a Google app (the
+settings above; `.env.example` has the steps). One caveat: a Google app whose consent screen is
+left in "Testing" only lets the test users you list link, and Google ends their sign-in after 7
+days.
 
 ## What it protects, and what it doesn't
 

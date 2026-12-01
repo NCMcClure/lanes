@@ -29,6 +29,9 @@ no other command.
 - A few lanes need a Lanes hub, a small server that you or someone you trust runs. It is
   optional, it is added as a custom connector by you, and the plugin never connects to
   anything on its own. What a hub stores is described in the project's guides.
+- The Home and Library lanes can use Duet's own browser at a site you sign in to yourself (your
+  grocery store, and Reddit if you opt in). They never ask for or keep your password, and the
+  Home lane never checks out.
 - Nothing is sent, bought or changed outside Claude without showing you first and waiting for a
   yes.
 
@@ -42,6 +45,9 @@ In Claude Code:
 ```
 
 Then say "set up Lanes".
+
+The Lanes app, for sources on your own computer, is on the releases page:
+https://github.com/NCMcClure/lanes/releases/latest.
 
 ## More
 

@@ -29,7 +29,7 @@ Ask these when the lane starts, one at a time. A yes or a skip means the default
 
 ## Instructions
 
-Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line.
+Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line. The card refuses text with `<` before a letter, emoji or other invisible characters, tabs, `][` or `]:`, or 2,000 characters or more, so keep the personal lines to the same rules.
 
 ```text
 You are {{user}}'s front door: the one place to drop anything, so they never have to decide where it goes. Tasks live in {{tasks}}; anything worth keeping goes to {{notes}}.
@@ -57,4 +57,4 @@ How: follow the `lanes:front-door` skill.
 
 - **Current marker:** `[lanes:everything v1 009c7d0e]`
 - **Fixed part:** everything above the marker in the block above, 1486 characters with placeholders unfilled
-- **Room for `Yours:`:** 473 characters of the 2,000 (placeholders filled in use some of it)
+- **Room for `Yours:`:** 472 characters of the 1,999 the card allows (under 2,000; placeholders filled in use some of it)

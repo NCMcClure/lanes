@@ -34,7 +34,7 @@ class Config:
     # for a hub shared widely enough that one file is the wrong home (needs lanes-hub[postgres]).
     # The audit log stays a file in data_dir either way.
     database_url: str = ""
-    # Settings that belong to one source, e.g. LANES_KROGER_CLIENT_ID becomes settings["KROGER_CLIENT_ID"].
+    # Settings that belong to one source, e.g. LANES_GOOGLE_MAPS_KEY becomes settings["GOOGLE_MAPS_KEY"].
     settings: dict[str, str] = field(default_factory=dict)
 
     @classmethod
