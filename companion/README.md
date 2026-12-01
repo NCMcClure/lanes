@@ -1,12 +1,33 @@
 # Lanes companion
 
 Some of the most useful sources aren't on the internet for a hub to fetch: a folder of notes,
-your browser history, a media server on your home network, your budget, your sim racing results. The companion is a small program that runs on your own computer, reads
-those, and sends them to your Lanes hub so Claude can search them, even while that computer is
-asleep.
+your browser history, a media server on your home network, your budget, your sim racing results.
+The companion is a small program that runs on your own computer, reads those, and sends them to
+your Lanes hub so Claude can search them, even while that computer is asleep.
+
+Most people never see it directly: it runs inside **the Lanes app**, a desktop window where you
+pair with your hub, switch sources on, and see what would be sent. The command line is still here
+for anyone who'd rather edit a settings file.
 
 It only ever calls out to the hub. Nothing is opened on your computer, and nothing on the
 internet can reach into it.
+
+## The Lanes app
+
+1. Install it from the project's releases page (once a release exists): a `.msi` or `.exe` on
+   Windows, a `.dmg` on macOS, a `.deb`, `.rpm` or `.AppImage` on Linux. The installers aren't
+   signed yet, so Windows SmartScreen and macOS will warn the first time; `docs/user-guide.md`
+   says how to get past each.
+2. Ask whoever runs your hub for a pairing link (`lanes-hub device pair <name>` on their side) and
+   paste the whole link into the app. It works once, for fifteen minutes, and the app trades it
+   for this computer's own token, so nobody copies a token by hand.
+3. Switch on the sources you want. Each card says what it reads on this computer and what leaves
+   it, and holds that source's settings, including the folders and sites to leave out.
+4. For notes and browser history, the preview shows exactly what would be sent with your
+   settings, without sending anything. The activity screen shows each sync and what it said.
+
+The app ships with the companion built in, so it needs no Python. How that build is made is in
+`packaging/README.md`; the app itself is described in `app/README.md`.
 
 ## What it sends, and what it never does
 
@@ -16,7 +37,14 @@ internet can reach into it.
   list. Sites in `exclude_sites` are dropped. The part of an address after `?` is cut off
   before sending, since that's where sign-in tokens and personal details tend to sit. The one
   exception is the sites in `keep_query_for`, where only the video id, search words or playlist
-  are kept, and only on that exact site (so `google.com` does not cover `accounts.google.com`). Addresses on your own network are dropped too.
+  are kept, and only on that exact site (so `google.com` does not cover `accounts.google.com`).
+  Addresses on your own network are dropped too.
+- **YouTube watch history (optional):** YouTube's own API has no watch history, so it comes from
+  a Google Takeout file instead. At takeout.google.com, choose only YouTube and set the history
+  format to JSON, download and unpack it, and point `takeout_file` under `[history]` (or the
+  matching field in the app) at `watch-history.json` or the folder it's in. Each watch goes
+  through the same exclusions and trimming as a browser visit. Only watches newer than what the
+  hub already holds are sent, so a fresh export each month adds just the new part.
 - **It writes only additions.** When Claude saves a capture or adds to a note, the companion
   creates a new file or appends to the end of one. It never deletes, never overwrites, and
   refuses any path outside the notes folder or inside an excluded one.
@@ -74,12 +102,12 @@ If you'd rather Claude never add anything, set `allow_additions = false` under `
 
 Private browsing windows aren't recorded by the browser, so they never reach the companion.
 
-## Setting it up
+## From the command line
 
 You need Python 3.11 or newer, and a hub with the `notes` and/or `history` sources switched on.
 
 1. On the hub, whoever runs it makes a token for your computer:
-   `lanes-hub device add laptop`. It's shown once.
+   `lanes-hub device add laptop`. It's shown once, with a pairing link beside it for the app.
 2. On your computer:
 
    ```
@@ -96,6 +124,10 @@ You need Python 3.11 or newer, and a hub with the `notes` and/or `history` sourc
 To keep it running, start `lanes-companion run` when you sign in (a systemd user service on
 Linux, a Login Item on a Mac, Task Scheduler on Windows).
 
+`lanes-companion serve-ui` is what the app starts: the same syncs as `run`, plus a small API on
+127.0.0.1 only, guarded by a token it prints as its one line of output. Its contract is the
+docstring at the top of `lanes_companion/api.py`. You'd only run it by hand to work on the app.
+
 ## State of things
 
 | Piece | State |
@@ -106,9 +138,11 @@ Linux, a Login Item on a Mac, Task Scheduler on Windows).
 | Budget | Read paths matched an existing tool to the cent on a real budget; the two changes have only run against a stand-in |
 | Sim racing | Run against a real iRacing account from a Chrome sign-in on Linux, and the telemetry analysis matched an existing tool on real files. **Firefox has only read a test profile; the pasted-cookie path and Windows have not been run** |
 | History from Chrome-family browsers and Firefox | Tested against history files built for the tests; **not yet against a real browser profile** |
-| Linux | Run for real |
-| macOS and Windows | Paths are written from documentation; **never run there** |
-| An installer for non-technical people | Not started |
+| YouTube watch history from a Takeout file | Tested with a made-up file in the suite; **not yet with a real export** |
+| Pairing by link, the local API and `serve-ui` | Tested in the suite against the hub in-process, on a real loopback socket |
+| The Lanes app on Linux | The frozen companion was built and run on Linux, and the app shell was built and run in a Linux container, where it started the companion and the page reached it. The two have not been run together as one bundled install |
+| macOS and Windows | Paths are written from documentation, and the installers come from CI; **never run there** |
+| Installers | Built by `.github/workflows/app.yml` for Linux, macOS and Windows. **Unsigned** |
 
 The first history sync sends the last 90 days (`first_sync_days` under `[history]` changes
 that). The hub keeps 400 days.

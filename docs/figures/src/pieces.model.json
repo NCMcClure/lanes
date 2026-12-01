@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "title": "How the pieces fit",
+  "mechanism": "Duet follows the plugin's instructions and reads your data through Claude's connectors, or through a hub that the Lanes app on your computer sends to.",
+  "lens": "structure",
+  "claim": "The plugin is only instructions, so your data stays in your apps, on a hub you trust, or on your computer.",
+  "implication": "Lanes that need nothing past Claude's own connectors work with no hub at all.",
+  "entities": [
+    {
+      "id": "duet",
+      "label": "Claude Duet",
+      "kind": "service",
+      "note": "with Lanes: only instructions"
+    },
+    {
+      "id": "connectors",
+      "label": "Your apps",
+      "kind": "store",
+      "note": "mail, calendar, tasks, notes"
+    },
+    {
+      "id": "hub",
+      "label": "Lanes hub",
+      "kind": "service",
+      "note": "a small server someone runs"
+    },
+    {
+      "id": "app",
+      "label": "Lanes app",
+      "kind": "client",
+      "note": "on your computer"
+    },
+    {
+      "id": "local",
+      "label": "Your files",
+      "kind": "store",
+      "note": "notes folder, browser history",
+      "parent": "app"
+    }
+  ],
+  "flows": [
+    {
+      "id": "ask-apps",
+      "from": "duet",
+      "to": "connectors",
+      "kind": "read",
+      "label": "asks"
+    },
+    {
+      "id": "ask-hub",
+      "from": "duet",
+      "to": "hub",
+      "kind": "read",
+      "label": "asks"
+    },
+    {
+      "id": "share",
+      "from": "app",
+      "to": "hub",
+      "kind": "write",
+      "label": "shares what you chose"
+    }
+  ],
+  "beats": [
+    {
+      "id": "plugin",
+      "title": "The plugin",
+      "plain": "Lanes lives in Claude Duet as instructions. It runs nothing and stores nothing of yours.",
+      "focus": [
+        "duet"
+      ],
+      "flows": [],
+      "ms": 3200
+    },
+    {
+      "id": "apps",
+      "title": "Your apps",
+      "plain": "Most lanes ask your mail, calendar, tasks and notes through the connections Claude already has.",
+      "focus": [
+        "connectors"
+      ],
+      "flows": [
+        "ask-apps"
+      ],
+      "ms": 3400
+    },
+    {
+      "id": "hub",
+      "title": "A hub, if you want it",
+      "plain": "Lists, feeds and places live on a Lanes hub that you, or someone you trust, runs.",
+      "focus": [
+        "hub"
+      ],
+      "flows": [
+        "ask-hub"
+      ],
+      "ms": 3400
+    },
+    {
+      "id": "share",
+      "title": "Your computer",
+      "plain": "The Lanes app sends the hub only what you chose to share. It only calls out; nothing reaches in.",
+      "focus": [
+        "app",
+        "local"
+      ],
+      "flows": [
+        "share"
+      ],
+      "ms": 3800
+    },
+    {
+      "id": "rest",
+      "rest": true,
+      "focus": [],
+      "flows": [],
+      "ms": 2400
+    }
+  ],
+  "hero": {
+    "beat": "share",
+    "at": 0.6
+  }
+}

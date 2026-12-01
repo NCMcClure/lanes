@@ -1,115 +1,95 @@
 # Lanes
 
-Lanes turns Claude Duet into a set of single-purpose channels. Each channel (a "lane") has one
-job, its own voice and rules, and a playbook behind it, so the Daily channel plans your day, the
-Inbox channel sorts your mail, and neither one wanders into the other's work. You set it up by
-having a short conversation, and the only manual step is pasting each channel's instructions in.
+A Claude Duet plugin that gives you one place to drop anything and a few quiet channels that each do one job.
 
-I built this because I'd put a lot of time into a personal multi-agent setup that I really like, and
-almost none of it was usable by anyone who didn't want to run a server. Duet has the same shape
-built in (groups, channels, per-channel instructions, plugins, connectors), so this is my attempt
-to pass along the parts that mattered.
+Each channel, called a lane, has one job and stays quiet when it has nothing worth saying. Lanes is for people who use Claude and want a personal assistant setup without running servers.
 
-## The ideas behind it
+I built this because I'd put a lot of time into a personal multi-agent setup I really like, and almost none of it was usable without running a server. Duet has the same shape built in, so this passes along the parts that mattered.
 
-- **One front door.** You drop anything in the main thread and it gets filed. You never have to
-  decide where something goes.
-- **Captures are never questioned.** A fragment is filed by best guess, and the reply names where
-  it went, so a one-word correction fixes it.
-- **One home per truth.** Tasks live in your task app, notes in your notes home, preferences in
-  one setup record. No second lists.
-- **Quiet by default.** Lanes that have nothing worth saying post nothing, and check-ins back off
-  when you don't answer.
-- **"Done" is a claim until it's checked.** Finished work is reported with what was verified and
-  what wasn't.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/front-door.dark.gif">
+  <img src="docs/figures/front-door.light.gif" width="720" alt="A reminder, an article link, 'we're out of oat milk' and a receipt photo are dropped in one front door, Everything. Each drops into its lane (Daily, Library, Home, Money) with a one-line receipt. Later the Media lane posts one film pick, and a thumbs-up on it requests the film.">
+</picture>
 
-## What's here
+**What you get**
 
-| Folder | What it is | State |
-|---|---|---|
-| `plugin/` | The plugin: twelve lane packs, shared instruction blocks, and the skills | Built. The first eight lanes have been run in Duet; Outings, Sim Racing, Pet and Shopping have not yet |
-| `hub/` | The connector hub: sign-in for one person or several, the connector SDK, and the `news`, `groceries`, `places`, `notes`, `history`, `media`, `finance` and `racing` sources | Built and tested; in daily use for one person. Sharing it between people is tested but has never been run for real |
-| `companion/` | The local agent for sources that live on your machine or network: notes, browser history, a media server, a budget, sim racing | Built and running on Linux; never run on macOS or Windows |
-| `tools/` | `lanes.py` builds and lints the packs; `privacy_scan.py` fails on anything personal or secret | Working, run in CI |
-| `docs/` | The guides below, the design notes, and what's known about Duet's capabilities | Written |
-| `spike/probe-plugin/` | A throwaway plugin that reports which plugin features Duet loads | Used for `docs/duet-capabilities.md` |
+- One front door. Drop anything in the main chat; the reply names where it went, so one word fixes a wrong guess.
+- Lanes that set themselves up: you approve their instructions with one press and answer a few questions.
+- One item per message, so a reaction is enough: a thumbs-up requests a film or marks a task done.
+- Nothing is sent, bought or changed outside Claude without showing you first and waiting for a yes.
 
-Where to read next:
+## Install
 
-- **You want to use it:** `docs/user-guide.md`.
-- **You'll run a hub, for yourself or a few people:** `docs/host-guide.md`.
-- **You want to add a data source:** `docs/connector-guide.md`.
-- **You want to know why it's built this way:** `docs/design.md`.
+On claude.ai, open Customize > Plugins, choose Add, then Add marketplace, and enter `NCMcClure/lanes`. Or upload the plugin file, which `python3 tools/lanes.py zip` makes in `dist/`.
 
-Lanes so far: **Daily** (morning kickoff and evening wrap), **Reflect** (weekly review),
-**Inbox** (email triage and drafts, never sends), **News** (a short daily pick from your own
-feeds), **Home** (one shopping list that learns your staples), **Library** (finds what you
-read, watched or wrote down), **Media** (picks from what you actually watch, and requests to
-your own server), **Money** (where your budget stands, read live and never stored),
-**Outings** (places to eat and things to do near you, each checked first), **Sim Racing**
-(your iRacing results and one coaching point from your own laps; experimental), **Pet** (a
-health record for your pet, kept in your notes) and **Shopping** (purchase research that never
-buys). Daily, Reflect, Inbox, Pet and Shopping only need what Duet already has (a task app,
-mail and calendar, a place for notes, web search); News, Home and Outings need a hub, which
-`hub/README.md` covers, and Library, Media, Money and Sim Racing also need the companion on
-your computer (`companion/README.md`). The main thread is handled by
-the `front-door` skill, and `nudges` adds optional check-ins through the day.
-
-## Trying it
-
-1. Make the plugin file with `python3 tools/lanes.py zip` (it lands in `dist/lanes-plugin.zip`),
-   or take it from a CI run's artifacts, and upload it in Claude under Customize > Plugins.
-2. Open Duet and say "set up Lanes". It creates the channels, then gives you each one's
-   instructions to paste into that channel's Instructions field, since Duet can't fill that
-   field in itself.
-3. Later: "add a lane for X", "check my lanes", or just correct a lane in plain words and it
-   will save the change.
-
-In Claude Code, the repository is also a plugin marketplace:
+In Claude Code:
 
 ```
 /plugin marketplace add NCMcClure/lanes
 /plugin install lanes@lanes
 ```
 
-or `claude --plugin-dir plugin` to load it for one session from a checkout.
+## Usage
 
-## Working on it
+1. Open Duet, say **"set up Lanes"** and answer a few questions; it proposes two to four lanes.
+2. Open each new lane, press **Update** on the card it posts, and answer its questions.
+3. Then drop things in the main chat, answer check-ins with a word or a reaction, and correct lanes in plain words ("be shorter in News").
 
-Lane packs live in `plugin/lanes/<id>/` (a `lane.toml` and an `instructions.md`), and the shared
-paragraphs every lane reuses live in `plugin/blocks/`. A skill can only count on reading files in
-its own folder, so the build step renders each pack into the skills that need it:
+## The lanes
+
+Core:
+
+- **Everything**: the front door; files what you drop.
+- **Daily**: a morning kickoff and an evening wrap.
+- **Inbox**: sorts your mail and drafts replies. Never sends.
+- **Library**: finds what you wrote down, read or watched.
+- **News**: a short daily pick from feeds and topics you follow.
+- **Reflect**: a weekly review ending with next week's top three.
+- **Shopping**: researches a purchase and fills a cart for you to check.
+
+Extras: **Home** (a grocery list that learns your staples), **Media** (film picks, and requests to your own media server), **Money** (answers about your Actual Budget, never stored), **Outings** (places near you, each checked first), **Pet** (your pet's health record) and **Sim Racing** (iRacing results and coaching; experimental).
+
+## How it fits together
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/pieces.dark.gif">
+  <img src="docs/figures/pieces.light.gif" width="720" alt="Claude Duet with the Lanes plugin asks your mail, calendar, tasks and notes, and optionally a Lanes hub someone runs. The Lanes app on your computer sends the hub only what you picked from your notes folder and browser history; it only calls out.">
+</picture>
+
+The plugin is only instructions and stores nothing; most lanes use the apps you've already connected to Claude, so your mail stays in your mail.
+
+For what Claude can't connect to (a household shopping list, your own feeds, a notes folder on your laptop) there are two optional pieces. The **hub** is a small server that you, or someone you trust, runs; one hub can serve a household. The **Lanes app** shows what it would send, sends the hub only the sources you switch on, and only ever calls out, so nothing can reach into your computer.
+
+The catch, plainly: News, Home, Outings, Media, Money and Sim Racing need a hub, and someone has to run it.
+
+## Read next
+
+- [User guide](docs/user-guide.md): using Lanes day to day.
+- [Host guide](docs/host-guide.md): running a hub.
+- [Connector guide](docs/connector-guide.md): adding a source to the hub.
+- [Design](docs/design.md): why it's built this way.
+- [Publishing](docs/publishing.md): getting listed in Claude's directory.
+
+## State of things
+
+I use the hub every day, for one person. Daily, Reflect, Inbox, News, Home, Library, Media and Money have run in Duet; Outings, Pet, Shopping and Sim Racing haven't. Lanes setting themselves up is new, and the one-press approval it relies on has only been tried in a test channel.
+
+Tested but never run for real: a shared hub, the Kroger cart, YouTube and Reddit history, and media requests. The macOS and Windows app builds have never been run. The hub and companion READMEs have details.
+
+## Contributing
+
+Render the lane packs and run the checks CI runs:
 
 ```
-python3 tools/lanes.py build     # render packs into the skills
-python3 tools/lanes.py lint      # broken packs, over-budget instructions, personal data
-python3 tools/lanes.py check     # generated files stale or hand-edited
+python3 tools/lanes.py build
+python3 tools/lanes.py lint && python3 tools/lanes.py check
 python3 -m unittest discover -s tests
-python3 tools/privacy_scan.py    # the whole repository: names, hosts, home folders, keys
-cd hub && uv run pytest          # the hub and the companion
+python3 tools/privacy_scan.py
+cd hub && uv run pytest
 ```
 
-Every channel's instructions end with a marker like `[lanes:daily v1 4c1f0a9e]`. The hash comes
-from the instruction text, which is how the `doctor` skill can tell an up-to-date lane from one
-that drifted or was cut off.
-
-## Keeping personal things out
-
-This was generalized from one person's own setup, so the risk of a name, a host name or a key
-riding along with the code is real. `tools/privacy_scan.py` runs in CI on every file git would
-publish. It looks for shapes that are never right in a public repository (workspace IDs, private
-network names, home folders, real email addresses, API keys) and for a list of specific words
-kept as hashes in `tools/private-terms.sha256`, so the list itself doesn't publish them. If you
-contribute, add your own with `python3 tools/privacy_scan.py add <word>`.
-
-## Open questions
-
-Duet's plugin behaviour isn't documented yet, so it gets tested instead. Still open: how long
-channel instructions can be, whether reactions are readable, and how a plugin update reaches
-channels that already exist. `docs/duet-capabilities.md` lists each one with how to test it and
-what depends on the answer.
+Lanes came from one person's setup, so the privacy scan fails on names, private host names, home folders and keys; `python3 tools/privacy_scan.py add <word>` adds yours.
 
 ## License
 
-MIT; see `LICENSE`. The copyright line and the marketplace entry's owner both say "Lanes
-contributors" for now.
+MIT; see [LICENSE](LICENSE).

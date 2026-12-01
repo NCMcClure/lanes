@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "title": "One front door, quiet lanes behind it",
+  "mechanism": "Each thing dropped in the front door is filed in the lane it belongs to with a one-line receipt, and a lane later posts one item that a reaction acts on.",
+  "lens": "path",
+  "claim": "You never decide where something goes, and a thumbs-up is enough to act.",
+  "implication": "Lanes with nothing worth saying stay quiet.",
+  "entities": [
+    {
+      "id": "door",
+      "label": "Everything",
+      "kind": "channel",
+      "note": "the one place you drop things"
+    },
+    {
+      "id": "daily",
+      "label": "Daily",
+      "kind": "lane",
+      "note": "tasks and your day"
+    },
+    {
+      "id": "library",
+      "label": "Library",
+      "kind": "lane",
+      "note": "what you read and saved"
+    },
+    {
+      "id": "home",
+      "label": "Home",
+      "kind": "lane",
+      "note": "the shopping list"
+    },
+    {
+      "id": "money",
+      "label": "Money",
+      "kind": "lane",
+      "note": "receipts and budget"
+    },
+    {
+      "id": "media",
+      "label": "Media",
+      "kind": "lane",
+      "note": "films and series"
+    }
+  ],
+  "flows": [
+    {
+      "id": "f-dentist",
+      "from": "door",
+      "to": "daily",
+      "kind": "write",
+      "label": "remind me to call the dentist"
+    },
+    {
+      "id": "f-link",
+      "from": "door",
+      "to": "library",
+      "kind": "write",
+      "label": "a link to an article"
+    },
+    {
+      "id": "f-milk",
+      "from": "door",
+      "to": "home",
+      "kind": "write",
+      "label": "we're out of oat milk"
+    },
+    {
+      "id": "f-receipt",
+      "from": "door",
+      "to": "money",
+      "kind": "write",
+      "label": "a photo of a receipt"
+    }
+  ],
+  "beats": [
+    {
+      "id": "dentist",
+      "title": "A reminder",
+      "plain": "You drop a reminder in Everything. It becomes a task, and one line tells you where it went.",
+      "focus": [
+        "door",
+        "daily"
+      ],
+      "flows": [
+        "f-dentist"
+      ],
+      "ms": 3000
+    },
+    {
+      "id": "link",
+      "title": "A link",
+      "plain": "A link is saved to your notes, under its subject.",
+      "focus": [
+        "library"
+      ],
+      "flows": [
+        "f-link"
+      ],
+      "ms": 2700
+    },
+    {
+      "id": "milk",
+      "title": "A grocery",
+      "plain": "Oat milk goes on the shopping list.",
+      "focus": [
+        "home"
+      ],
+      "flows": [
+        "f-milk"
+      ],
+      "ms": 2700
+    },
+    {
+      "id": "receipt",
+      "title": "A photo",
+      "plain": "A photo of a receipt is filed for Money. Nothing asks you where it should go.",
+      "focus": [
+        "money"
+      ],
+      "flows": [
+        "f-receipt"
+      ],
+      "ms": 2700
+    },
+    {
+      "id": "pick",
+      "title": "A lane speaks up",
+      "plain": "Later, the Media lane speaks up with one film pick, in a message of its own.",
+      "focus": [
+        "media"
+      ],
+      "flows": [],
+      "ms": 3400
+    },
+    {
+      "id": "react",
+      "title": "A reaction",
+      "plain": "A thumbs-up is the whole answer: the film is requested.",
+      "focus": [
+        "media"
+      ],
+      "flows": [],
+      "ms": 3600
+    },
+    {
+      "id": "rest",
+      "rest": true,
+      "focus": [],
+      "flows": [],
+      "ms": 2000
+    }
+  ],
+  "hero": {
+    "beat": "react",
+    "at": 0.6
+  }
+}

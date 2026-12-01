@@ -39,6 +39,9 @@ exclude_sites = []                  # e.g. ["mybank.com", "health.example.org"];
 # On these exact sites the video id or search words are kept (?v=, ?q=). Everywhere else, and for
 # every other part, whatever follows "?" in an address is dropped before it leaves this computer.
 keep_query_for = ["youtube.com", "google.com"]
+# Optional: a YouTube watch history from takeout.google.com (choose only YouTube, history in JSON
+# format). Give watch-history.json or the unpacked folder it is in; only new watches are sent.
+# takeout_file = "~/Downloads/Takeout"
 
 # A media server on your network. Remove the comment marks to use it. The keys stay on this computer.
 # [media]

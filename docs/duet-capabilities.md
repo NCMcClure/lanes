@@ -62,11 +62,11 @@ Customize > Plugins, open Duet, and say "run the lanes probe". Paste the ten-lin
 | 2 | Can a skill read its own `references/` files? | Probe line 2 | Yes | The whole catalog design (`tools/lanes.py build`) |
 | 3 | Where does Duet run, and is there a shell? | Probe line 4 | Cloud computer, shell works | Whether hook commands could ever run |
 | 4 | Can Duet read channel instructions back? | Probe lines 5 and 6 | Yes, this channel's and another's | `doctor`'s marker check (fallback: person pastes the last line) |
-| 5 | Length limit for channel instructions | Paste 2,000, 4,000 and 8,000 characters into a test channel and see where it cuts off | | `INSTRUCTION_LIMIT` in `tools/lanes.py` (2,000 for now) |
-| 6 | Nested groups, icon and color by request | Ask Duet: "create a group Test, a group Inner inside it, and a channel Probe in Inner with a sun icon in amber" | | `setup` step 3 |
+| 5 | Length limit for channel instructions | Paste 2,000, 4,000 and 8,000 characters into a test channel and see where it cuts off | The instructions card says 2,000 characters (Probe 0.3.0); longer pastes not tried | `INSTRUCTION_LIMIT` in `tools/lanes.py` (2,000 for now) |
+| 6 | Nested groups, icon and color by request | Ask Duet: "create a group Test, a group Inner inside it, and a channel Probe in Inner with a sun icon in amber" | Groups nest. Icon and color come from fixed lists (no sun, no amber) and are set with `update_project` after `create_project` (Probe 0.3.0) | `setup` step 3 |
 | 7 | Routines: created by request? per channel? | Probe line 7, then ask Duet to create one in the test channel | | The `[[routine]]` entries in each `lane.toml` |
-| 8 | Does the main thread take custom instructions? | Look in the app | | How `front-door` gets triggered (fallback: its skill description plus a memory entry) |
-| 9 | Are reactions readable? | Probe line 9 | Can't tell | Feedback by reaction vs. one-word replies |
+| 8 | Does the main thread take custom instructions? | Look in the app | The main chat has an instructions field (Probe 0.3.0). Whether it can change its own, as a channel can, is still open | How `front-door` gets triggered (fallback: its skill description plus a memory entry) |
+| 9 | Are reactions readable? | Probe line 9 | Can't tell in 0.1.0. Yes in Probe 0.3.0: emoji, count, who, and the message id, not its words | Feedback by reaction vs. one-word replies |
 | 10 | MCP elicitation in custom connectors | Not tried yet | | Confirmation flow for WRITE tools |
 | 12 | What does a hook receive? | Probe 0.2.0, line 11: the hook's input and whether `CLAUDE_PLUGIN_ROOT` is set | `CLAUDE_PLUGIN_ROOT` is set. The input names no channel or conversation | Whether a hook can know which channel it is in, and whether hooks can run scripts shipped in the plugin |
 | 13 | Is memory usable once switched on, and shared across channels? | Turn memory on for the account, rerun probe line 10 | | Where the setup record lives (today: the notes home first) |
@@ -98,4 +98,4 @@ Run on 2026-11-30 with probe 0.1.0, and again with 0.2.0 for line 11.
 - No hook guards the hub's WRITE tools. The hub already refuses a write without its confirm value, and a second gate in the plugin would only cover people who installed the plugin.
 - Hooks could run scripts shipped in the plugin, since `CLAUDE_PLUGIN_ROOT` is set. Nothing needs that yet.
 - If memory is switched on it is shared across channels, which is what the setup record needs. It stays second choice after the notes home until that has been seen working.
-- Duet can't write a channel's instructions, so `setup`, `add-lane`, `tune-lane` and `doctor` hand the full text over in a code block for the person to paste, then read it back to check it landed. A lane isn't reported as ready until its marker line is there.
+- Duet can't write another channel's instructions, but Probe 0.3.0 showed a channel can propose its own on a card the person approves with Update. So `setup` and `add-lane` create the channel and hand it a brief, and the lane itself (`lane-start`) posts the card and reads it back. Pasting a code block is only the fallback when the card tool is missing. A lane isn't reported as ready until its marker line is there.
