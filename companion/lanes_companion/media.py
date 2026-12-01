@@ -6,7 +6,9 @@ this computer's settings file and are never sent to the hub.
 """
 from __future__ import annotations
 
+import base64
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,8 +18,35 @@ from datetime import datetime, timedelta
 STATUS = {2: "requested, waiting for approval", 3: "requested, not in library yet", 4: "partly in library", 5: "in library"}
 
 
+POSTER_HOST = "https://image.tmdb.org/t/p/w342"
+POSTER_PATH = re.compile(r"^/[A-Za-z0-9]+\.(jpg|png)$")
+POSTER_MAX = 400 * 1024
+
+
 class ServiceError(Exception):
     pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def get_image(url: str, *, limit: int = POSTER_MAX, timeout: int = 10) -> bytes:
+    """Fetch a small picture, refusing redirects and anything over the size cap."""
+    req = urllib.request.Request(url, headers={"Accept": "image/jpeg,image/png"})
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
+            if int(r.headers.get("Content-Length") or 0) > limit:
+                raise ServiceError("the poster is too large")
+            raw = r.read(limit + 1)
+    except urllib.error.HTTPError as e:
+        raise ServiceError(f"the poster host answered {e.code}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ServiceError(f"could not reach the poster host ({getattr(e, 'reason', e)})") from None
+    if len(raw) > limit:
+        raise ServiceError("the poster is too large")
+    return raw
 
 
 def http(url: str, *, method: str = "GET", headers: dict | None = None, body: dict | None = None, timeout: int = 20) -> dict:
@@ -36,8 +65,8 @@ def http(url: str, *, method: str = "GET", headers: dict | None = None, body: di
 
 
 class Media:
-    def __init__(self, settings: dict, fetch=http):
-        self.s, self.http = settings, fetch
+    def __init__(self, settings: dict, fetch=http, image=get_image):
+        self.s, self.http, self.image = settings, fetch, image
         if not (settings.get("seerr_url") and settings.get("seerr_key")):
             raise SystemExit("[media] needs seerr_url and seerr_key (your Overseerr or Jellyseerr address and API key).")
 
@@ -61,7 +90,23 @@ class Media:
         return {"type": kind or item.get("mediaType"), "tmdb": item["id"], "title": item.get("title") or item.get("name"),
                 "year": (item.get("releaseDate") or item.get("firstAirDate") or "")[:4] or None,
                 "rating": item.get("voteAverage"), "overview": (item.get("overview") or "")[:220],
-                "status": STATUS.get((item.get("mediaInfo") or {}).get("status"), "not in library")}
+                "status": STATUS.get((item.get("mediaInfo") or {}).get("status"), "not in library"),
+                "poster_path": item.get("posterPath") if POSTER_PATH.match(str(item.get("posterPath"))) else None}
+
+    def poster(self, path) -> dict:
+        """One cover from TMDB's image host. Only that host and a plain file path are ever used."""
+        if not isinstance(path, str) or not POSTER_PATH.match(path):
+            raise ServiceError("not a poster path")
+        raw = self.image(POSTER_HOST + path)
+        if len(raw) > POSTER_MAX:
+            raise ServiceError("the poster is too large")
+        if raw[:3] == b"\xff\xd8\xff":
+            mime = "image/jpeg"
+        elif raw[:8] == b"\x89PNG\r\n\x1a\n":
+            mime = "image/png"
+        else:
+            raise ServiceError("that was not a picture")
+        return {"mime": mime, "base64": base64.b64encode(raw).decode(), "bytes": len(raw)}
 
     # -- live lookups the hub relays
     def handle(self, op: dict) -> dict:
@@ -76,6 +121,8 @@ class Media:
             d = self.seerr(f"/{op['type']}/{int(op['tmdb'])}")
             return {**self.compact(d, op["type"]), "genres": [g["name"] for g in d.get("genres", [])], "runtime": d.get("runtime"),
                     "seasons": d.get("numberOfSeasons"), "networks": [n["name"] for n in d.get("networks", [])]}
+        if do == "poster":
+            return self.poster(op.get("path"))
         if do == "request":
             d = self.seerr(f"/{op['type']}/{int(op['tmdb'])}")
             found = self.compact(d, op["type"])
@@ -187,13 +234,13 @@ def answer(media: Media, op: dict) -> dict:
         return {"id": op.get("id"), "ok": False, "error": f"the media server could not do that: {e}"[:300]}
 
 
-def sync(hub, settings: dict, log=print, fetch=http) -> dict:
-    media = Media(settings, fetch)
+def sync(hub, settings: dict, log=print, fetch=http, image=get_image) -> dict:
+    media = Media(settings, fetch, image)
     snap = media.snapshot(log)
     hub.post("media", {"action": "snapshot", "data": snap})
     return {"watched": len(snap["watched"]), "candidates": len(snap["candidates"])}
 
 
-def live(hub, settings: dict, ops: list, log=print, fetch=http) -> None:
-    media = Media(settings, fetch)
+def live(hub, settings: dict, ops: list, log=print, fetch=http, image=get_image) -> None:
+    media = Media(settings, fetch, image)
     hub.post("media", {"action": "hello", "acks": [answer(media, op) for op in ops]})

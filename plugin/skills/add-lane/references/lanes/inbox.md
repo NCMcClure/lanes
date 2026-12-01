@@ -4,9 +4,10 @@
 Sorts email into what needs you and what doesn't, and drafts replies. Never sends.
 
 - **Lane id:** `inbox` (version 1)
+- **Tier:** core
 - **Default group:** Life
-- **Color:** blue (pick the closest one the app offers)
-- **Icon:** closest built-in to: envelope, mail, tray
+- **Color:** `sky`
+- **Icon:** `email`
 - **Needs:** mail (email)
 - **Works better with:** tasks (a task app), calendar (a calendar)
 - **Skill:** `lanes:inbox`
@@ -14,10 +15,27 @@ Sorts email into what needs you and what doesn't, and drafts replies. Never send
 ## Routines
 
 - **Morning inbox** (every morning, before the Daily kickoff): Run the morning triage per the lanes:inbox skill. Nothing that needs a person: post nothing.
+- **Emails to answer page** (every hour during the day, outside quiet hours): Republish the Emails to answer page per the lanes:inbox skill. Post nothing in the channel.
+
+## Interview
+
+Ask these when the lane starts, one at a time. A yes or a skip means the default. Turn the answers into short lines for the `Yours:` section.
+
+- **Ask (`when`):** When should the morning triage arrive? **Default:** Before the Daily kickoff
+- **Ask (`always`):** Which senders or kinds of mail must always reach you? **Default:** Real people, bills and anything with a deadline
+- **Ask (`auto_tidy`):** May I archive obvious promotions and newsletters each morning without asking first? **Default:** No, propose it first
+- **Ask (`max`):** How many threads at most in one triage? **Default:** 5
+
+## Page
+
+- **Name:** Emails to answer
+- **Shows:** Mail waiting on a reply from you, most urgent first, one line each
+- **Refresh:** every hour during the day
+- **Pin:** yes
 
 ## Instructions
 
-Fill the `{{placeholders}}` from the setup record, then give this text to the person in a code block to paste into the channel's Instructions field, marker line included. You cannot fill that field in yourself.
+Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line.
 
 ```text
 You keep {{user}}'s email under control in this channel: a short list of what needs them, drafts for replies, and tidy-up of the rest.
@@ -36,9 +54,15 @@ Confirm first: before sending, booking, buying, deleting, or changing a calendar
 
 Asks: when {{user}} has to do, decide or approve something, give it its own line: `For you: <what to do> · done when: <what will show it is done>`. Not for FYIs.
 
-Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main thread) and stop.
+Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main chat) and stop.
 
 How: follow the `lanes:inbox` skill.
 
-[lanes:inbox v1 d4b4e47a]
+[lanes:inbox v1 496c1638]
 ```
+
+## Marker
+
+- **Current marker:** `[lanes:inbox v1 496c1638]`
+- **Fixed part:** everything above the marker in the block above, 1427 characters with placeholders unfilled
+- **Room for `Yours:`:** 537 characters of the 2,000 (placeholders filled in use some of it)

@@ -6,6 +6,7 @@ is produced when asked, and the hub keeps none of them.
 """
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -16,6 +17,55 @@ class BudgetError(Exception):
 
 def money(value) -> float:
     return float(round(Decimal(value or 0), 2))
+
+
+CENT = Decimal("0.01")
+
+
+def month_start(day: date, back: int = 0) -> date:
+    """First day of the month `back` months from day's month (negative is earlier)."""
+    index = day.year * 12 + day.month - 1 + back
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def projection(today: date, balance: Decimal, baseline: dict, scheduled: list, months: int, schedules_read: bool,
+               skipped: int = 0) -> dict:
+    """Roll the on-budget balance forward `months` whole months, starting next month.
+
+    baseline: {"income": Decimal, "spending": Decimal (negative)}, a month's typical amounts for what
+    no schedule covers. scheduled: [{"date": date, "name": str, "amount": Decimal (signed)}]. Pure
+    arithmetic, no budget access, so it can be checked by hand."""
+    rows, low, running = [], None, Decimal(balance)
+    for i in range(1, months + 1):
+        first, after = month_start(today, i), month_start(today, i + 1)
+        known = sorted((s for s in scheduled if first <= s["date"] < after), key=lambda s: (s["date"], s["name"]))
+        income = baseline["income"] + sum((s["amount"] for s in known if s["amount"] > 0), Decimal(0))
+        spending = baseline["spending"] + sum((s["amount"] for s in known if s["amount"] < 0), Decimal(0))
+        running += income + spending
+        rows.append({"month": first.strftime("%Y-%m"), "income": money(income), "spending": money(spending),
+                     "net": money(income + spending), "ending_balance": money(running),
+                     "known": [{"date": s["date"].isoformat(), "name": s["name"], "amount": money(s["amount"])} for s in known]})
+        if low is None or running < low[1]:
+            low = (rows[-1]["month"], running)
+    if schedules_read:
+        method = ("Scheduled transactions from Actual, plus the average of the last three full months for everything "
+                  "not tied to a schedule.")
+    else:
+        method = "Average of the last three full months of income and spending; no scheduled transactions were used."
+    assumptions = [
+        "Starts from today's balance across on-budget accounts; what is left to happen in the rest of this month is not modelled.",
+        "Income and spending not tied to a schedule repeat at the average of the last three full months, "
+        "with transfers between the person's own accounts left out.",
+    ]
+    if schedules_read:
+        assumptions.append("Each scheduled item lands on its scheduled date at its scheduled amount (the middle of a range, "
+                           "for a schedule set to a range); the amounts of past transactions linked to schedules are "
+                           "taken out of the averages so they are not counted twice.")
+    if skipped:
+        assumptions.append(f"{skipped} schedule(s) could not be read and are not included.")
+    return {"as_of": today.isoformat(), "method": method, "starting_balance": money(balance), "months": rows,
+            "lowest_point": {"month": low[0], "balance": money(low[1])} if low else None, "assumptions": assumptions,
+            "caveat": "A projection from past months, not a promise."}
 
 
 class Book:
@@ -117,6 +167,72 @@ class Book:
                             "categories": [c.name for c in g.categories if not c.tombstone and not c.hidden]}
                            for g in get_category_groups(self.session) if not g.hidden]}
 
+    def _scheduled(self, first: date, last: date) -> tuple[list, int]:
+        """Occurrences of the person's schedules in [first, last), skipping any that cannot be read. Returns
+        (occurrences, number of schedules skipped)."""
+        from actual.database import Accounts, Payees
+        from actual.queries import get_schedules
+        from actual.rules import Condition
+        from actual.schedules import Schedule
+        found, skipped = [], 0
+        for sch in get_schedules(self.session):
+            try:
+                if not sch.rule or not sch.rule.conditions:
+                    raise ValueError("no rule")
+                conds = {c["field"]: Condition.model_validate(c) for c in json.loads(sch.rule.conditions)
+                         if c.get("field") in ("date", "amount", "acct", "description")}
+                when, amount = conds["date"].get_value(), conds["amount"]
+                value = amount.get_value()
+                if hasattr(value, "num_1"):
+                    cents = (Decimal(value.num_1) + Decimal(value.num_2)) / 2
+                else:
+                    cents = Decimal(int(value))
+                acct = self.session.get(Accounts, conds["acct"].value) if conds.get("acct") and conds["acct"].value else None
+                payee = self.session.get(Payees, conds["description"].value) if conds.get("description") and conds["description"].value else None
+                if acct is not None and acct.offbudget:
+                    continue
+                if payee is not None and payee.transfer_acct:
+                    other = self.session.get(Accounts, payee.transfer_acct)
+                    if other is not None and not other.offbudget and (acct is None or not acct.offbudget):
+                        continue   # between two of their own on-budget accounts: moves no money
+                if isinstance(when, Schedule):
+                    days = [d for d in when.xafter(first, 400) if d < last]
+                else:
+                    days = [when] if first <= when < last else []
+                name = (sch.name or (payee.name if payee is not None else None) or "scheduled")[:80]
+                found += [{"date": d, "name": name, "amount": cents / 100} for d in days]
+            except Exception:  # noqa: BLE001  (a rule form this code does not understand: leave it out, and say so)
+                skipped += 1
+        return found, skipped
+
+    def _project_inputs(self, today: date) -> dict:
+        """Everything the projection needs, read from the budget: balance, the average of the last three full
+        months for what no schedule covers, and the scheduled items for the next twelve months."""
+        start, end = month_start(today, -3), month_start(today)
+        income = spending = Decimal(0)
+        for t in self._spending(start, end):
+            if t.account and t.account.offbudget:
+                continue
+            if t.schedule_id:
+                continue   # a scheduled item is projected from its schedule instead
+            amount = t.get_amount()
+            if t.category is not None and t.category.is_income or (t.category is None and amount > 0):
+                income += amount
+            else:
+                spending += amount
+        scheduled, skipped, read = [], 0, True
+        try:
+            scheduled, skipped = self._scheduled(month_start(today, 1), month_start(today, 13))
+        except Exception:  # noqa: BLE001  (schedules not reachable at all: fall back to the averages)
+            read = False
+        return {"balance": Decimal(str(self.accounts()["budget_total"])),
+                "baseline": {"income": (income / 3).quantize(CENT), "spending": (spending / 3).quantize(CENT)},
+                "scheduled": scheduled, "schedules_read": read, "skipped": skipped}
+
+    def project(self, months: int = 3) -> dict:
+        today = date.today()
+        return projection(today, months=months, **self._project_inputs(today))
+
     # -- the two changes
     def _category(self, name: str):
         from actual.queries import get_categories
@@ -149,7 +265,7 @@ class Book:
         return {"categorized": change}
 
 
-READS = ("accounts", "transactions", "month", "categories")
+READS = ("accounts", "transactions", "month", "categories", "project")
 CHANGES = ("set_budget", "categorize")
 
 
@@ -162,6 +278,8 @@ def answer(settings: dict, op: dict, book=Book) -> dict:
             raise BudgetError("unknown request")
         if do in CHANGES and settings.get("allow_changes") is not True:
             raise BudgetError("changes to the budget are switched off on this computer")
+        if do == "project" and not (isinstance(args.get("months"), int) and 1 <= args["months"] <= 12):
+            raise BudgetError("months is a whole number from 1 to 12")
         with book(settings) as b:
             return {"id": op["id"], "ok": True, "result": getattr(b, do)(**args)}
     except BudgetError as e:

@@ -15,9 +15,14 @@ from ..sdk import READ, SAVE, Connector, Ctx, ToolError
 SCHEMA = """
 create table if not exists notes(user text not null, path text not null, title text not null, mtime real not null,
     sha text not null, body text not null, primary key(user, path));
-create virtual table if not exists notes_fts using fts5(title, body, path unindexed, user unindexed, tokenize='porter unicode61');
+drop table if exists notes_fts;
 """
-connector = Connector("notes", "Notes", lane="library", schema=SCHEMA)
+# notes_fts was the hand-kept FTS5 copy hubs made before search was declared; the declared index
+# is built from the notes table itself, so the old copy is dropped.
+connector = Connector("notes", "Notes", lane="library", schema=SCHEMA, search={"notes": {"title": 6.0, "body": 1.0}},
+                      about=(
+    "Searches and adds to your notes folder; the app on your computer sends the hub a copy of your "
+    "notes so they can be searched while that computer is off."))
 
 MAX_NOTES = 20_000
 MAX_NOTE_CHARS = 200_000
@@ -47,14 +52,11 @@ def _title(path: str, body: str) -> str:
 
 def _put(ctx: Ctx, path: str, body: str, mtime: float, sha: str) -> None:
     body = body[:MAX_NOTE_CHARS]
-    _drop(ctx, path)
-    ctx.sql("insert into notes values(?,?,?,?,?,?)", (ctx.user, path, _title(path, body), mtime, sha, body))
-    ctx.sql("insert into notes_fts(title, body, path, user) values(?,?,?,?)", (_title(path, body), body, path, ctx.user))
+    ctx.upsert("notes", {"path": path, "title": _title(path, body), "mtime": mtime, "sha": sha, "body": body}, ("path",))
 
 
 def _drop(ctx: Ctx, path: str) -> None:
     ctx.sql("delete from notes where user=? and path=?", (ctx.user, path))
-    ctx.sql("delete from notes_fts where user=? and path=?", (ctx.user, path))
 
 
 def _get(ctx: Ctx, path: str) -> tuple | None:
@@ -120,11 +122,11 @@ async def acked(ctx: Ctx, op: dict, result: dict) -> None:
 
 
 # ---------------------------------------------------------------- reading
-def _match(query: str) -> str:
+def _words(query: str) -> list[str]:
     words = re.findall(r"[\w'-]+", query.lower())[:12]
     if not words:
         raise ToolError("search needs at least one word")
-    return " ".join(f'"{w}"' for w in words)
+    return words
 
 
 @connector.tool(READ, "How many notes the hub holds, when the person's computer last synced them, and additions still "
@@ -141,12 +143,10 @@ async def status(ctx: Ctx) -> dict:
                       "use notes_read for the whole note. All words must appear; try fewer words if nothing comes back.")
 async def search(ctx: Ctx, query: str, limit: int = 8, folder: str = "") -> dict:
     limit = max(1, min(limit, 25))
-    rows = ctx.sql(
-        "select f.path, f.title, snippet(notes_fts, 1, '', '', ' … ', 28), n.mtime from notes_fts f "
-        "join notes n on n.user=f.user and n.path=f.path "
-        "where notes_fts match ? and f.user=? and f.path like ? order by bm25(notes_fts, 6.0, 1.0) limit ?",
-        (_match(query), ctx.user, (folder.strip("/") + "/%") if folder.strip("/") else "%", limit))
-    return {"results": [{"path": p, "title": t, "excerpt": s, "changed": _day(m)} for p, t, s, m in rows]}
+    folder = folder.strip("/")
+    rows = ctx.search("notes", _words(query), ("path", "title", "mtime"), snippet="body", limit=limit,
+                      where="path like ?" if folder else "", args=(folder + "/%",) if folder else ())
+    return {"results": [{"path": p, "title": t, "excerpt": s, "changed": _day(m)} for p, t, m, s in rows]}
 
 
 @connector.tool(READ, "Read one note by its path. Long notes come in pieces: pass the returned next_offset to continue.")

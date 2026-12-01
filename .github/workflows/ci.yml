@@ -39,10 +39,28 @@ jobs:
   hub:
     name: Hub and companion
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: lanes
+          POSTGRES_DB: lanes
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lanes -d lanes"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked
+      - run: uv sync --locked --extra postgres
         working-directory: hub
-      - run: uv run pytest -q
+      - name: Tests on SQLite
+        run: uv run pytest -q
         working-directory: hub
+      - name: The same tests on Postgres
+        run: uv run pytest -q -k postgres
+        working-directory: hub
+        env:
+          LANES_TEST_DATABASE_URL: postgresql://lanes:ci-only-throwaway@127.0.0.1:5432/lanes

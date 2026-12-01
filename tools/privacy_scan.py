@@ -49,7 +49,7 @@ SHAPES = [
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AWS key", False),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key", False),
 ]
-MAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+MAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b")   # a package@1.2.3 is not an address
 WORD = re.compile(r"[a-z0-9]+")
 
 

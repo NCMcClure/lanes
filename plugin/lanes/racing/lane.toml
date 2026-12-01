@@ -1,14 +1,36 @@
 id = "racing"
 name = "Sim Racing"
 version = 1
-summary = "Your iRacing results, ratings and schedule, with one coaching point from your own laps. Experimental."
+tier = "extra"
+summary = "For iRacing drivers: your results, ratings and schedule, with one coaching point from your own laps. Experimental; needs the companion on the computer you race on."
 group = "Fun"
-color = "red"
-icons = ["checkered flag", "steering wheel", "racing car"]
+color = "coral"
+icons = ["car", "chart"]
 skill = "racing"
 blocks = ["voice", "untrusted", "firstline", "lane"]
 needs = ["racing"]
 optional = ["files"]
+domains = ["{{hub}}"]
+
+[[interview]]
+ask = "Do you want a short report the morning after you race?"
+default = "Yes"
+key = "report"
+
+[[interview]]
+ask = "And a recap of the week on Monday mornings?"
+default = "Yes"
+key = "weekly"
+
+[[interview]]
+ask = "Anything to leave out, like Safety Rating talk?"
+default = "Nothing"
+key = "leave_out"
+
+[[interview]]
+ask = "Metric or imperial?"
+default = "Metric"
+key = "units"
 
 [[routine]]
 name = "Race report"

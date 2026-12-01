@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "system": "nmcclure-ui",
+  "version": "0.2.0",
+  "source": "NCMcClure/nmcclure-ui",
+  "ref": "v0.2.0",
+  "tokens": [
+    "src/styles/house.css"
+  ],
+  "banned": {
+    "values": [
+      "color"
+    ],
+    "classes": [
+      {
+        "name": "radius",
+        "pattern": "^rounded(-.+)?$"
+      },
+      {
+        "name": "shadow",
+        "pattern": "^(inset-|text-|drop-)?shadow(-.+)?$"
+      },
+      {
+        "name": "ring",
+        "pattern": "^(inset-)?ring(-.+)?$"
+      },
+      {
+        "name": "outline",
+        "pattern": "^outline-.+$"
+      },
+      {
+        "name": "gradient",
+        "pattern": "^bg-(linear|radial|conic|gradient)(-.+)?$|^(from|via|to)-.+$"
+      },
+      {
+        "name": "blur",
+        "pattern": "^(backdrop-)?blur(-.+)?$"
+      },
+      {
+        "name": "motion",
+        "pattern": "^(zoom|slide|spin)-(in|out)(-.+)?$|^fade-(in|out)(-.+)?$|^duration-.+$|^animate-(bounce|ping)$"
+      },
+      {
+        "name": "palette",
+        "pattern": "^(bg|text|border(?:-[xytrblse])?|divide|fill|stroke|decoration|accent|caret|placeholder)-((slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3}|white|black)(\\/.+)?$"
+      },
+      {
+        "name": "colour-value",
+        "pattern": "\\[[^\\]]*(#[0-9a-fA-F]{3,8}\\b|([rR][gG][bB](?:[aA])?|[hH][sS][lL](?:[aA])?|[oO][kK][lL][cC][hH]|[oO][kK][lL][aA][bB]|[lL][cC][hH]|[lL][aA][bB]|[hH][wW][bB]|[cC][oO][lL][oO][rR]-[mM][iI][xX])\\()"
+      },
+      {
+        "name": "shadcn-only",
+        "pattern": "^no-scrollbar$|^cn-.+$"
+      }
+    ]
+  },
+  "allow": "gate-allow.json",
+  "include": [
+    "**/*.{css,scss,ts,tsx,js,jsx,vue,svelte,html,astro}"
+  ],
+  "exclude": [
+    "src/components/ui/**",
+    "src/styles/**",
+    "src/lib/theme.ts",
+    "src/lib/utils.ts",
+    "dist/**"
+  ]
+}

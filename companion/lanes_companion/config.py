@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -72,6 +74,40 @@ def default_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "lanes-companion"
 
 
+SOURCE_NAMES = ("notes", "history", "media", "finance", "racing")
+
+
+class SettingsError(ValueError):
+    pass
+
+
+def settings_path(home: Path | None = None) -> Path:
+    return (home or default_dir()) / "config.toml"
+
+
+def read_settings(home: Path | None = None) -> dict:
+    """The whole settings file as data; empty when there is none yet."""
+    path = settings_path(home)
+    return tomllib.loads(path.read_text()) if path.exists() else {}
+
+
+def source_on(data: dict, name: str) -> bool:
+    """A source is on when its table exists, unless it says enabled = false (switched off, settings kept)."""
+    table = data.get(name)
+    return isinstance(table, dict) and table.get("enabled", True) is not False
+
+
+def hub_problem(data: dict) -> str | None:
+    """Why these settings cannot reach a hub yet, in words for the person; None when they can."""
+    hub = data.get("hub", {})
+    url, token = str(hub.get("url", "")).rstrip("/"), str(hub.get("token", ""))
+    if not token or not url or "example.com" in url:
+        return "Set the hub's url and token first."
+    if not url.startswith("https://") and not url.startswith(("http://127.0.0.1", "http://localhost")):
+        return "The hub url must start with https:// (the token would otherwise travel in the clear)."
+    return None
+
+
 @dataclass
 class Config:
     url: str
@@ -84,19 +120,83 @@ class Config:
     home: Path = field(default_factory=default_dir)
 
     @classmethod
+    def parse(cls, data: dict, home: Path | None = None) -> "Config":
+        if problem := hub_problem(data):
+            raise SettingsError(problem)
+        hub = data["hub"]
+        on = {n: {k: v for k, v in data[n].items() if k != "enabled"} if source_on(data, n) else None for n in SOURCE_NAMES}
+        return cls(url=str(hub["url"]).rstrip("/"), token=str(hub["token"]), home=home or default_dir(), **on)
+
+    @classmethod
     def load(cls, home: Path | None = None) -> "Config":
         home = home or default_dir()
-        path = home / "config.toml"
+        path = settings_path(home)
         if not path.exists():
             raise SystemExit(f"No settings yet. Run `lanes-companion init`, then edit {path}.")
-        data = tomllib.loads(path.read_text())
-        hub = data.get("hub", {})
-        url, token = str(hub.get("url", "")).rstrip("/"), str(hub.get("token", ""))
-        if not token or "example.com" in url:
-            raise SystemExit(f"Set the hub's url and token in {path} first.")
-        if not url.startswith("https://") and not url.startswith(("http://127.0.0.1", "http://localhost")):
-            raise SystemExit("The hub url must start with https:// (the token would otherwise travel in the clear).")
-        return cls(url=url, token=token, notes=data.get("notes"), history=data.get("history"), media=data.get("media"), finance=data.get("finance"), racing=data.get("racing"), home=home)
+        try:
+            return cls.parse(tomllib.loads(path.read_text()), home)
+        except SettingsError as e:
+            raise SystemExit(f"{e} ({path})") from None
+
+
+# Writing settings. The standard library reads TOML but cannot write it, so this emits the few shapes
+# the settings file uses: strings, booleans, numbers, lists of those, and tables inside tables
+# (such as [notes.filing]). Comments in a hand-edited file do not survive a rewrite.
+BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
+ESCAPES = {'"': '\\"', "\\": "\\\\", "\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r"}
+
+
+def _key(key: str) -> str:
+    return key if BARE_KEY.fullmatch(key) else _string(key)
+
+
+def _string(text: str) -> str:
+    return '"' + "".join(ESCAPES.get(c) or (f"\\u{ord(c):04x}" if ord(c) < 32 or ord(c) == 127 else c) for c in text) + '"'
+
+
+def _value(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float) and math.isfinite(value):
+        return repr(value)
+    if isinstance(value, str):
+        return _string(value)
+    if isinstance(value, list) and not any(isinstance(v, (list, dict)) for v in value):
+        return "[" + ", ".join(_value(v) for v in value) + "]"
+    raise SettingsError(f"cannot write a setting of type {type(value).__name__}")
+
+
+def dumps(data: dict) -> str:
+    lines: list[str] = []
+
+    def table(path: list[str], body: dict) -> None:
+        if path:
+            lines.extend(([""] if lines else []) + ["[" + ".".join(_key(k) for k in path) + "]"])
+        lines.extend(f"{_key(k)} = {_value(v)}" for k, v in body.items() if not isinstance(v, dict))
+        for k, v in body.items():
+            if isinstance(v, dict):
+                table(path + [k], v)
+
+    table([], data)
+    return "\n".join(lines) + "\n"
+
+
+def write_settings(data: dict, home: Path | None = None) -> None:
+    """Replace the settings file, only ever with text that reads back as exactly this data."""
+    text = dumps(data)
+    if tomllib.loads(text) != data:
+        raise SettingsError("these settings would not read back the same, so the file was left as it was")
+    path = settings_path(home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.chmod(0o700)
+    tmp = path.with_suffix(".toml.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # it holds the hub token
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
 
 
 class State:

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Lanes: three parallel lanes, each carrying something at its own pace. -->
+  <rect width="1024" height="1024" fill="#171716"/>
+  <rect x="232" y="300" width="136" height="484" fill="#f1f1ee"/>
+  <rect x="444" y="200" width="136" height="484" fill="#ff5a1f"/>
+  <rect x="656" y="380" width="136" height="444" fill="#f1f1ee"/>
+</svg>

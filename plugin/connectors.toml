@@ -13,9 +13,11 @@ options = ["Google Calendar", "Outlook Calendar"]
 label = "email"
 options = ["Gmail", "Outlook"]
 
+# Files and notes: the notes-home skill holds the filing rules for every option under both, so a
+# note is filed the same way wherever it lands.
 [capability.files]
 label = "a place for notes and documents"
-options = ["Google Drive", "OneDrive", "Notion", "Lanes hub: notes"]
+options = ["Google Drive", "OneDrive", "Notion", "Evernote", "Lanes hub: notes"]
 
 [capability.news]
 label = "news sources"
@@ -31,7 +33,7 @@ options = ["Lanes hub: history (needs the companion on your computer)"]
 
 [capability.notes]
 label = "your own notes folder"
-options = ["Lanes hub: notes (needs the companion on your computer)"]
+options = ["Lanes hub: notes (needs the companion on your computer)", "Notion", "Evernote"]
 
 [capability.media]
 label = "your media server"

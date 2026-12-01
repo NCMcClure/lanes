@@ -9,7 +9,7 @@ A nudge is one small, kind message at a good moment. It is opt-in: only when the
 outreach level is "normal" (up to 3 a day) or "active" (up to 6). At "quiet", this skill does
 nothing.
 
-They go in the main thread, since that's where a reply is cheapest.
+They go in the main chat, since that's where a reply is cheapest.
 
 ## Before sending, every time
 

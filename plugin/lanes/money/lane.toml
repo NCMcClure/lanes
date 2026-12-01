@@ -1,16 +1,44 @@
 id = "money"
 name = "Money"
-version = 1
-summary = "Answers questions about your budget and spending, and a short weekly check on where the month stands."
+version = 2
+tier = "extra"
+summary = "For people who keep a budget in Actual Budget: answers questions about it, and a short weekly check on where the month stands. Needs the companion on your computer."
 group = "Life"
-color = "teal"
-icons = ["coins", "wallet", "bank"]
+color = "mineral"
+icons = ["dollarSign", "chart"]
 skill = "money"
 blocks = ["voice", "confirm", "firstline", "lane"]
 needs = ["finance"]
 optional = ["files"]
+domains = ["{{hub}}"]
+
+[[interview]]
+ask = "Which day suits a weekly check on the month?"
+default = "Saturday morning"
+key = "when"
+
+[[interview]]
+ask = "What should the weekly check flag: categories running over, transactions with no category, or both?"
+default = "Both"
+key = "flags"
+
+[[interview]]
+ask = "Any categories that are fine to go over?"
+default = "None"
+key = "flex"
+
+[[interview]]
+ask = "Any goal I should keep in mind, like a balance to keep in checking?"
+default = "No goal for now"
+key = "goals"
+
+[[page]]
+name = "The month"
+shows = "Budget against spending by category, and what is left this month"
+refresh = "every week, with the money check"
+pin = true
 
 [[routine]]
 name = "Weekly money check"
 when = "once a week, on a weekend morning"
-prompt = "Post the weekly money check per the lanes:money skill. If the budget can't be reached or nothing needs attention, post nothing."
+prompt = "Republish The month page, then post the weekly money check per the lanes:money skill. If the budget can't be reached or nothing needs attention, post nothing."

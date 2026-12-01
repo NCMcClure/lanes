@@ -1,0 +1,11 @@
+/*
+ * The house's two families, self-hosted from @fontsource: Manrope for text and
+ * headings (400 body, 500 headings, 600 the strongest), DM Mono for labels and
+ * controls (300) and code (400). house.css names them in --house-sans and
+ * --house-mono. Needs @fontsource/manrope and @fontsource/dm-mono installed.
+ */
+@import '@fontsource/manrope/400.css';
+@import '@fontsource/manrope/500.css';
+@import '@fontsource/manrope/600.css';
+@import '@fontsource/dm-mono/300.css';
+@import '@fontsource/dm-mono/400.css';

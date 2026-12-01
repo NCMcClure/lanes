@@ -1,14 +1,35 @@
 id = "library"
 name = "Library"
-version = 1
-summary = "Finds things you read, watched or wrote down, and sends a short weekly look back at what held your attention."
+version = 2
+tier = "core"
+summary = "Finds things you wrote down, read or watched, and sends a short weekly look back at what held your attention."
 group = "Knowledge"
-color = "purple"
-icons = ["books", "bookmark", "magnifying glass"]
+color = "heather"
+icons = ["book", "search", "folder"]
 skill = "library"
 blocks = ["voice", "untrusted", "firstline", "lane"]
-needs = ["history"]
-optional = ["notes"]
+needs = ["files"]
+optional = ["notes", "history"]
+
+[[interview]]
+ask = "Where do you keep notes: Notion, Evernote, Google Drive, or somewhere else?"
+default = "The notes home chosen at setup"
+key = "notes_home"
+
+[[interview]]
+ask = "Do you want a short weekly look back at what you saved and read?"
+default = "Yes, on Sunday evening"
+key = "look_back"
+
+[[interview]]
+ask = "Anything to keep out of the look back, like work or health?"
+default = "Work tools, mail, banking, shopping and health stay out"
+key = "exclude"
+
+[[interview]]
+ask = "When you ask me to save something, should it go next to related notes or into one inbox note?"
+default = "Next to related notes, or the inbox when nothing fits"
+key = "saving"
 
 [[routine]]
 name = "Weekly look back"

@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY lanes_hub ./lanes_hub
-RUN pip install --no-cache-dir . && useradd --system --uid 10001 --home-dir /data hub \
+# The postgres extra is small and lets one image use either database (LANES_HUB_DATABASE_URL).
+RUN pip install --no-cache-dir ".[postgres]" && useradd --system --uid 10001 --home-dir /data hub \
     && mkdir /data && chown hub /data
 USER hub
 VOLUME /data

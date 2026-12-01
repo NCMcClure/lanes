@@ -19,9 +19,8 @@ from lanes_hub.auth import OWNER, HubAuth  # noqa: E402
 from lanes_hub.config import Config  # noqa: E402
 from lanes_hub.connectors import groceries, notes, places, racing  # noqa: E402
 from lanes_hub.server import build  # noqa: E402
-from lanes_hub.store import Store  # noqa: E402
 from test_companion import Wire  # noqa: E402
-from test_hub import PASSWORD, URL, call, make, sign_in  # noqa: E402
+from test_hub import PASSWORD, URL, call, make, new_store, sign_in, stored  # noqa: E402
 
 
 # ---------------------------------------------------------------- a hub shared by several people
@@ -29,7 +28,7 @@ from test_hub import PASSWORD, URL, call, make, sign_in  # noqa: E402
 @pytest.fixture
 def shared(tmp_path):
     config = Config(public_url=URL, data_dir=tmp_path, mode="multi")
-    store = Store(tmp_path)
+    store = new_store(tmp_path)
     app = build(config, store, [groceries.connector, notes.connector])
     with TestClient(app, base_url=URL) as client:
         yield client, store, HubAuth(store, config)
@@ -100,7 +99,7 @@ def test_removing_someone_ends_their_access_and_deletes_what_was_kept_for_them(s
     headers = {"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {sam}"}
     assert client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=headers).status_code == 401
     assert client.post("/companion/v1/notes", json={"action": "hello"}, headers={"Authorization": f"Bearer {device}"}).status_code == 401
-    raw = (store.data_dir / "hub.db").read_bytes()
+    raw = stored(store)
     assert b"sam's note" not in raw
     assert [i["name"] for i in call(client, "groceries_items", token=alex)["items"]] == ["eggs"]
 

@@ -5,7 +5,8 @@ description: Sim racing results and coaching for the Sim Racing lane, through th
 
 # Sim racing
 
-Uses the Lanes hub's `racing_*` tools. They read a snapshot of the person's own iRacing account
+This lane is for people who race on iRacing and have set up the Lanes companion on the computer
+they race on. It uses the Lanes hub's `racing_*` tools. They read a snapshot of the person's own iRacing account
 that the companion on their computer keeps fresh. If the tools aren't available, point to the
 `connect` skill. This source is experimental and read-only: nothing here can enter a race or
 change their account.
@@ -13,6 +14,13 @@ change their account.
 If any tool says they need to log in again, tell them once, in one line: log in to
 members-ng.iracing.com in the browser the companion reads, and it will pick up from there.
 Never ask them to send you a password or a cookie.
+
+A call that fails with a 403 "CONNECT tunnel failed" means the hub's address (or a page you
+tried to open) isn't on the channel's Allowed Domains list: ask them, in one line, to add that
+host there, and don't retry until they have.
+
+Read this channel's `Yours:` lines first: whether they want the morning report and the weekly
+recap, anything to leave out, and metric or imperial.
 
 ## Reading the numbers right
 
@@ -81,5 +89,6 @@ if the numbers show one.
   judgment.
 - Hardware and software: recommend and link. Never tell them to install something as if it
   were required.
-- A standing preference ("don't mention Safety Rating", "metric only") goes into "How to work
-  with me" in the setup record.
+- A standing preference ("don't mention Safety Rating", "metric only") goes into this
+  channel's `Yours:` lines: propose the change on the instructions card, and it lands when they
+  press Update.

@@ -1,16 +1,51 @@
 id = "news"
 name = "News"
-version = 1
-summary = "A short daily pick from the feeds and topics you follow, tuned by what you react to."
+version = 2
+tier = "core"
+summary = "A short daily pick from the feeds and topics you follow, one story per message, tuned by what you react to."
 group = "Knowledge"
-color = "red"
-icons = ["newspaper", "globe", "megaphone"]
+color = "coral"
+icons = ["globe", "slides"]
 skill = "news"
-blocks = ["voice", "untrusted", "firstline", "lane"]
+blocks = ["voice", "untrusted", "firstline", "reactions", "lane"]
 needs = ["news"]
-optional = []
+optional = ["files"]
+domains = ["{{hub}}"]
+
+[reactions]
+on = "a story"
+thumbs_up = "More like this"
+heart = "Save it to my notes"
+thumbs_down = "Less of this"
+question = "Dig into it"
+
+[[interview]]
+ask = "What do you want to keep up with? A few subjects, sites or places is plenty."
+default = "General headlines and news from your town"
+key = "topics"
+
+[[interview]]
+ask = "How many stories a day?"
+default = "5"
+key = "count"
+
+[[interview]]
+ask = "Anything you never want to see, like sport or celebrity news?"
+default = "Nothing ruled out"
+key = "never"
+
+[[interview]]
+ask = "When should the picks arrive?"
+default = "Every morning, before the Daily kickoff"
+key = "when"
+
+[[page]]
+name = "Front page"
+shows = "Today's picks: each headline in plain words, why it matters, and its link"
+refresh = "every morning, with the picks"
+pin = true
 
 [[routine]]
 name = "News check"
 when = "every morning, before the Daily kickoff"
-prompt = "Call the hub's pulse tool with lane 'news'. If wake is false, post nothing. Otherwise post today's picks per the lanes:news skill."
+prompt = "Call the hub's pulse tool with lane 'news'. If wake is false, post nothing. Otherwise post today's picks and republish the Front page per the lanes:news skill."

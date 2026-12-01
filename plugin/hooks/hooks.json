@@ -1,12 +1,12 @@
 {
-  "description": "One line of standing context at the start of every session, so the front door and the setup record are found without being asked for.",
+  "description": "One line of standing context at the start of every session, so the front door, a new lane's brief and the setup record are found without being asked for.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Lanes is installed. If this channel has custom instructions ending in a [lanes:...] line, follow them. Otherwise this is the front door: use the lanes:front-door skill for anything dropped here. Settings and preferences are in the setup record: the Lanes setup note in the notes home, else memory, else the Lanes settings channel. If none exists yet, offer lanes:setup once.'",
+            "command": "echo 'Lanes is installed. If the instructions of this channel have a last line that starts with lanes: in square brackets, follow them. The default channel, called Everything or Claude depending on the account, is the front door: use the lanes:front-door skill for anything dropped there. A Lanes brief left for this channel, or start this lane, means use lanes:lane-start. Settings live in the setup record, the Lanes setup note in the notes home, else memory, else the Lanes settings channel. If there is no record yet, offer lanes:setup once.'",
             "timeout": 5
           }
         ]

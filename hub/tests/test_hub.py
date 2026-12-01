@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import json
+import os
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -35,9 +36,23 @@ def rss_now() -> bytes:
     return RSS % (stamp, stamp, stamp)
 
 
+def new_store(data_dir) -> Store:
+    """A Store on the database this test runs against (conftest.py chooses SQLite or Postgres)."""
+    return Store(data_dir, os.environ.get("LANES_HUB_DATABASE_URL", ""))
+
+
+def stored(store: Store) -> bytes:
+    """Everything the database holds: the file itself on SQLite, every value of every row on Postgres.
+    Tests look in it for secrets that must never be kept in the clear."""
+    if store.dialect == "sqlite":
+        return (store.data_dir / "hub.db").read_bytes()
+    values = [str(v) for table in store.tables() for row in store.run(f'select * from "{table}"') for v in row]
+    return "\n".join(values).encode()
+
+
 def make(tmp_path, auth="oauth", connectors=None, settings=None):
     config = Config(public_url=URL, data_dir=tmp_path, auth=auth, settings=settings or {})
-    store = Store(tmp_path)
+    store = new_store(tmp_path)
     store.set_user(OWNER, PASSWORD)
     return build(config, store, connectors), store
 
@@ -165,10 +180,10 @@ def test_a_made_up_or_expired_token_is_refused(tmp_path):
 
 
 def test_secrets_are_not_stored_in_the_clear(tmp_path):
-    app, _ = make(tmp_path)
+    app, store = make(tmp_path)
     with TestClient(app, base_url=URL) as c:
         tok = sign_in(c)
-    raw = (tmp_path / "hub.db").read_bytes()
+    raw = stored(store)
     for secret in (PASSWORD, tok["access_token"], tok["refresh_token"], tok["code"]):
         assert secret.encode() not in raw
 

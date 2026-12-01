@@ -7,6 +7,9 @@ banners share one API): set LANES_KROGER_CLIENT_ID and LANES_KROGER_CLIENT_SECRE
 
 Kroger's public cart API can add to a cart and nothing else: it cannot read the cart, remove
 from it, or check out. So this source never spends money; the person finishes in the store's app.
+
+The linked store account's tokens are kept with ctx.put, so they are encrypted at rest like the
+rest of a person's documents. The /account page shows the link and lets the person unlink it.
 """
 from __future__ import annotations
 
@@ -22,9 +25,11 @@ import httpx
 from starlette.requests import Request
 from starlette.responses import HTMLResponse
 
-from ..sdk import READ, SAVE, WRITE, Connector, Ctx, ToolError
+from ..sdk import READ, SAVE, WRITE, AccountLink, Connector, Ctx, ToolError
 
-connector = Connector("groceries", "Groceries", lane="home")
+connector = Connector("groceries", "Groceries", lane="home", about=(
+    "Keeps your shopping list and learns what you buy often, so it can remind you; if you link a store "
+    "account, it can also look up prices and add things to your cart there, but never check out."))
 
 API = "https://api.kroger.com/v1"
 CART_SCOPE = "cart.basic:write"
@@ -251,12 +256,33 @@ async def search(ctx: Ctx, term: str, limit: int = 6) -> dict:
                       "for them to open and sign in at the store; it is good for ten minutes. Give them the link "
                       "as it is. Afterwards groceries_store_status shows cart_linked.")
 async def link_cart(ctx: Ctx) -> dict:
+    return {"open_this_link": await _authorize_url(ctx), "expires_in_minutes": 10}
+
+
+async def _authorize_url(ctx: Ctx) -> str:
+    """The store's sign-in page, carrying a one-time state value that says whose link it is."""
     cid, _ = _keys(ctx)
     state = ctx.store.put_pending(json.dumps({"user": ctx.user, "for": "groceries"}))
-    url = f"{API}/connect/oauth2/authorize?" + urlencode(
+    return f"{API}/connect/oauth2/authorize?" + urlencode(
         {"response_type": "code", "client_id": cid, "redirect_uri": _redirect(ctx.config), "scope": CART_SCOPE,
          "state": state}, quote_via=quote)
-    return {"open_this_link": url, "expires_in_minutes": 10}
+
+
+async def _unlink(ctx: Ctx) -> None:
+    ctx.put("cart_token", None)
+
+
+@connector.account
+async def store_account(ctx: Ctx) -> AccountLink:
+    """The store-account row on /account. The store has no way to revoke a link from here, so
+    unlinking forgets the hub's tokens; the store's own account settings can end it on their side."""
+    settings = ctx.config.settings
+    ready = bool(settings.get("KROGER_CLIENT_ID") and settings.get("KROGER_CLIENT_SECRET"))
+    linked = bool(ctx.get("cart_token"))
+    return AccountLink(
+        "Store account (Kroger and its sister stores)", linked,
+        note="" if ready else "Store lookup is not set up on this hub, so there is no store account to link yet.",
+        connect=_authorize_url if ready else None, disconnect=_unlink)
 
 
 def _redirect(config) -> str:

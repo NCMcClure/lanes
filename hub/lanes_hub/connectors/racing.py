@@ -13,7 +13,9 @@ from datetime import datetime, timedelta, timezone
 
 from ..sdk import READ, SAVE, Connector, Ctx, ToolError
 
-connector = Connector("racing", "Sim racing", lane="racing")
+connector = Connector("racing", "Sim racing", lane="racing", about=(
+    "Follows your sim racing results and progress; the app on your computer sends a summary of your "
+    "own recent races, and your racing sign-in never leaves that computer."))
 FRESH_HOURS = 72   # a race older than this is never news
 
 

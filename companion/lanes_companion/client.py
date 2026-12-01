@@ -9,7 +9,14 @@ from . import __version__
 
 
 class HubError(Exception):
-    pass
+    """A call to the hub failed. `kind` says why without anyone matching the text:
+    "unreachable" (no answer, or a proxy in front of it is down), "unknown_device" (the hub does not
+    know this computer's token), "source_off" (the hub is fine but has that source switched off),
+    or "unknown" (anything else)."""
+
+    def __init__(self, message: str = "", kind: str = "unknown"):
+        super().__init__(message)
+        self.kind = kind
 
 
 class Hub:
@@ -30,9 +37,9 @@ class Hub:
             except Exception:
                 why = ""
             if e.code == 401:
-                raise HubError("the hub does not know this computer's token") from None
+                raise HubError("the hub does not know this computer's token", "unknown_device") from None
             if e.code == 404:
-                raise HubError(f"the hub has no '{source}' source switched on") from None
-            raise HubError(f"the hub answered {e.code} {why}".strip()) from None
+                raise HubError(f"the hub has no '{source}' source switched on", "source_off") from None
+            raise HubError(f"the hub answered {e.code} {why}".strip(), "unreachable" if e.code in (502, 503, 504) else "unknown") from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise HubError(f"could not reach the hub ({getattr(e, 'reason', e)})") from None
+            raise HubError(f"could not reach the hub ({getattr(e, 'reason', e)})", "unreachable") from None

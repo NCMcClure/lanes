@@ -13,7 +13,9 @@ from datetime import date, datetime
 
 from ..sdk import READ, WRITE, Connector, Ctx, ToolError
 
-connector = Connector("finance", "Budget", lane="money")
+connector = Connector("finance", "Budget", lane="money", about=(
+    "Answers questions about your budget by asking the app on your own computer each time; the hub "
+    "keeps no figures, only when it last heard from your computer."))
 MONTH = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -69,6 +71,18 @@ async def transactions(ctx: Ctx, since: str = "", account: str = "", search: str
                       "and is left, grouped, with income and totals.")
 async def month(ctx: Ctx, month: str = "") -> dict:  # noqa: A002
     return await ctx.ask({"do": "month", "month": _month(month)}, 30)
+
+
+@connector.tool(READ, "A rough forecast of the person's money for the next 1 to 12 months (default 3), worked out on their "
+                      "computer from their own Actual Budget: today's on-budget balance, their scheduled (recurring) "
+                      "transactions, and the average of the last three full months for everything else. Returns per "
+                      "month income, spending (negative), net, ending balance and the scheduled items, plus the lowest "
+                      "point and the assumptions. It is an estimate from their own history, not a promise: always "
+                      "present it with its assumptions and say what it leaves out.")
+async def project(ctx: Ctx, months: int = 3) -> dict:
+    if not 1 <= months <= 12:
+        raise ToolError("months is a whole number from 1 to 12")
+    return await ctx.ask({"do": "project", "months": months}, 30)
 
 
 @connector.tool(READ, "The budget's categories, by group.")

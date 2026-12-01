@@ -1,0 +1,33 @@
+id = "everything"
+name = "Everything"
+version = 1
+tier = "core"
+summary = "The front door: drop anything here and it is filed, or handed to the lane it belongs to, with a one-line receipt."
+group = "None: the default channel stays where it is"
+color = "cloud"
+icons = ["folder"]
+skill = "front-door"
+blocks = ["voice", "capture", "untrusted", "confirm"]
+needs = ["tasks"]
+optional = ["calendar", "files"]
+
+[[interview]]
+key = "receipts"
+ask = "When you drop something here, how much do you want back?"
+default = "One line per item, naming where it went."
+
+[[interview]]
+key = "task_home"
+ask = "When a task doesn't clearly fit a project or list, where should it go?"
+default = "The closest-fitting project; the task app's inbox only when nothing fits."
+
+[[interview]]
+key = "keep_places"
+ask = "Anything you'd like kept in a particular place, like recipes together or work links apart?"
+default = "Everything filed by subject in the notes home."
+
+[[page]]
+name = "Lanes"
+shows = "Every lane, one line on what it did lately, and anything waiting on the person (open For you: items and drafts to approve)."
+refresh = "every evening"
+pin = true

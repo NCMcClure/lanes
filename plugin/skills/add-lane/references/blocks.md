@@ -36,7 +36,13 @@ Hand-offs: when work moves to another channel, write a brief that stands alone: 
 ## lane
 
 ```text
-Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main thread) and stop.
+Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main chat) and stop.
+```
+
+## reactions
+
+```text
+Reactions: a reaction brings only the id of the message, so look it up; it counts for that one item. If its action needs a yes, the reaction is that yes: do the preview and the confirming call, then report. Other emoji: acknowledge, nothing more.
 ```
 
 ## report

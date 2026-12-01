@@ -1,16 +1,48 @@
 id = "inbox"
 name = "Inbox"
 version = 1
+tier = "core"
 summary = "Sorts email into what needs you and what doesn't, and drafts replies. Never sends."
 group = "Life"
-color = "blue"
-icons = ["envelope", "mail", "tray"]
+color = "sky"
+icons = ["email", "box"]
 skill = "inbox"
 blocks = ["voice", "untrusted", "confirm", "asks", "lane"]
 needs = ["mail"]
 optional = ["tasks", "calendar"]
 
+[[interview]]
+ask = "When should the morning triage arrive?"
+default = "Before the Daily kickoff"
+key = "when"
+
+[[interview]]
+ask = "Which senders or kinds of mail must always reach you?"
+default = "Real people, bills and anything with a deadline"
+key = "always"
+
+[[interview]]
+ask = "May I archive obvious promotions and newsletters each morning without asking first?"
+default = "No, propose it first"
+key = "auto_tidy"
+
+[[interview]]
+ask = "How many threads at most in one triage?"
+default = "5"
+key = "max"
+
+[[page]]
+name = "Emails to answer"
+shows = "Mail waiting on a reply from you, most urgent first, one line each"
+refresh = "every hour during the day"
+pin = true
+
 [[routine]]
 name = "Morning inbox"
 when = "every morning, before the Daily kickoff"
 prompt = "Run the morning triage per the lanes:inbox skill. Nothing that needs a person: post nothing."
+
+[[routine]]
+name = "Emails to answer page"
+when = "every hour during the day, outside quiet hours"
+prompt = "Republish the Emails to answer page per the lanes:inbox skill. Post nothing in the channel."

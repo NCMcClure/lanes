@@ -10,7 +10,9 @@ from datetime import date
 
 from ..sdk import READ, SAVE, Connector, Ctx, ToolError
 
-connector = Connector("countdown", "Countdowns", lane="daily")
+connector = Connector("countdown", "Countdowns", lane="daily", about=(
+    "Counts down the days to dates you care about; the hub keeps only the names and dates you give "
+    "it."))
 MAX_EVENTS = 50
 SOON_DAYS = 3
 

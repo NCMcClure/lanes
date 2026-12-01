@@ -4,15 +4,24 @@ What leaves the computer is decided here: sites on the exclude list are dropped,
 site not on the keep list the part of the address after "?" is cut off, since that is where
 search terms, tokens and other personal details tend to sit. On a kept site only the video,
 search and playlist parts survive, and only on that exact site, not its subdomains.
+
+Optionally it also reads a YouTube watch history exported with Google Takeout (the JSON form,
+watch-history.json; the HTML form is not read, since its dates are written out in the account's
+language and time zone and cannot be read back reliably). Each watch goes through the same
+exclusions and trimming as a browser visit and is sent with the source "takeout:youtube". Ads
+and removed videos (which have no address) are left out. Only watches newer than the newest one
+the hub already holds are sent, so a fresh export each month adds just the new part.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -20,6 +29,10 @@ CHROME_EPOCH = 11644473600  # seconds between 1601 and 1970
 BATCH = 2000
 # Even on a site whose query is kept, only these parts of it are: the video, the search, the playlist.
 KEEP_PARAMS = ("v", "q", "search_query", "list")
+TAKEOUT_SOURCE = "takeout:youtube"
+TAKEOUT_NAME = "watch-history.json"
+KEEP_DAYS = 400   # the hub keeps about this long; older watches are not worth sending
+_takeout_seen: dict[str, tuple] = {}   # path -> (mtime, size, newest sent): skip re-reading an unchanged file
 
 
 def _chromium_dirs(name: str) -> list[Path]:
@@ -102,6 +115,64 @@ def scrub(visit: dict, exclude: list[str], keep_query: list[str]) -> dict | None
     return {"ts": visit["ts"], "url": urlunsplit((parts.scheme, netloc, parts.path, query, ""))[:600], "title": visit["title"][:300]}
 
 
+def find_takeout(setting: str) -> Path | None:
+    """The watch-history.json the setting names: the file itself, or a folder holding it (such as an
+    unpacked Takeout download, where it sits a few folders down)."""
+    path = Path(os.path.expanduser(setting))
+    if path.is_file():
+        return path
+    if path.is_dir():
+        direct = path / TAKEOUT_NAME
+        return direct if direct.is_file() else next(iter(sorted(path.rglob(TAKEOUT_NAME))), None)
+    return None
+
+
+def read_takeout(path: Path) -> list[dict]:
+    """Watches from a Takeout watch-history.json, as visits: {"ts", "url", "title"}."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    out = []
+    for e in data if isinstance(data, list) else []:
+        if not isinstance(e, dict) or not isinstance(e.get("titleUrl"), str):
+            continue   # a removed or private video has no address, so there is nothing to find it by
+        if any(isinstance(d, dict) and d.get("name") == "From Google Ads" for d in e.get("details") or []):
+            continue   # an ad that played, not something the person chose to watch
+        try:
+            ts = datetime.fromisoformat(str(e.get("time", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        title = str(e.get("title") or "").strip()
+        title = title.removeprefix("Watched ").strip()
+        if title.startswith(("http://", "https://")):
+            title = ""   # Takeout writes the address in place of a title it no longer knows
+        channel = next((str(s.get("name") or "") for s in e.get("subtitles") or [] if isinstance(s, dict)), "").strip()
+        out.append({"ts": ts, "url": e["titleUrl"], "title": f"{title} ({channel})" if title and channel else title})
+    return out
+
+
+def _sync_takeout(hub, settings: dict, latest: dict, exclude: list[str], keep: list[str], log) -> int:
+    path = find_takeout(str(settings["takeout_file"]))
+    if path is None:
+        log(f"history: no {TAKEOUT_NAME} found at the Takeout location in the settings")
+        return 0
+    since = max(latest.get(TAKEOUT_SOURCE, 0), time.time() - KEEP_DAYS * 86400)
+    stat = path.stat()
+    seen = _takeout_seen.get(str(path))
+    if seen and seen[:2] == (stat.st_mtime, stat.st_size) and latest.get(TAKEOUT_SOURCE, 0) >= seen[2]:
+        return 0   # the same file, and the hub still holds everything sent from it
+    try:
+        watches = read_takeout(path)
+    except (OSError, ValueError, UnicodeDecodeError) as e:
+        log(f"history: could not read the Takeout file ({type(e).__name__})")
+        return 0
+    clean = [c for w in watches if w["ts"] > since and (c := scrub(w, exclude, keep))]
+    clean.sort(key=lambda c: c["ts"])
+    sent = 0
+    for i in range(0, len(clean), BATCH):
+        sent += hub.post("history", {"action": "visits", "source": TAKEOUT_SOURCE, "visits": clean[i:i + BATCH]})["stored"]
+    _takeout_seen[str(path)] = (stat.st_mtime, stat.st_size, max([since, *(c["ts"] for c in clean)]))
+    return sent
+
+
 def sync(hub, settings: dict, log=print, found: list[tuple[str, Path, str]] | None = None) -> dict:
     exclude, keep = list(settings.get("exclude_sites", [])), list(settings.get("keep_query_for", ["youtube.com"]))
     latest = hub.post("history", {"action": "hello"}).get("latest", {})
@@ -118,4 +189,6 @@ def sync(hub, settings: dict, log=print, found: list[tuple[str, Path, str]] | No
         clean = [c for v in visits if (c := scrub(v, exclude, keep))]
         for i in range(0, len(clean), BATCH):
             total += hub.post("history", {"action": "visits", "source": source, "visits": clean[i:i + BATCH]})["stored"]
+    if settings.get("takeout_file"):   # watches count as visits sent: the app labels each counter it is given
+        total += _sync_takeout(hub, settings, latest, exclude, keep, log)
     return {"visits": total}

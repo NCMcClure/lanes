@@ -1,0 +1,97 @@
+/*
+ * Long-form text in the house style: put class="prose" on the block that
+ * holds rendered Markdown. Headings Manrope 500 with tight tracking in the
+ * first ink, the body at the second ink and the house leading, list markers
+ * at the third. Needs house.css; works with or without Tailwind, since every
+ * margin it relies on it sets itself.
+ *
+ * The .prose block of the portfolio's article (src/table/detail/article.css),
+ * without the rules for the portfolio's own Markdown output (video.loop,
+ * .embed, .image-grid).
+ */
+
+.prose {
+  max-width: 720px;
+  font-size: var(--house-text-body);
+  line-height: var(--house-leading-body);
+  color: var(--house-ink-2);
+}
+
+.prose > * {
+  margin-block: 0;
+}
+
+.prose > * + * {
+  margin-top: 20px;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6,
+.prose strong {
+  color: var(--house-ink);
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-weight: 500;
+  letter-spacing: var(--house-track-head);
+  line-height: 1.2;
+}
+
+.prose h1,
+.prose h2 {
+  margin-top: 56px;
+  font-size: var(--house-text-h2);
+}
+
+.prose h3 {
+  margin-top: 40px;
+  font-size: var(--house-text-h3);
+}
+
+.prose h4,
+.prose h5,
+.prose h6 {
+  margin-top: 32px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose :is(h1, h2, h3, h4, h5) + * {
+  margin-top: 12px;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 22px;
+}
+
+.prose li + li {
+  margin-top: 8px;
+}
+
+.prose li::marker {
+  color: var(--house-ink-3);
+}
+
+.prose img {
+  width: 100%;
+  height: auto;
+  margin-block: 32px;
+}
+
+.prose li img {
+  margin-block: 16px;
+}

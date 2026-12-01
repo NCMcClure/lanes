@@ -1,0 +1,133 @@
+name: desktop app
+
+# Builds the Lanes desktop app (Tauri) with the companion frozen into it, for Linux, macOS (Apple
+# silicon and Intel) and Windows. Pull requests and manual runs only build; a v* tag also attaches
+# the installers and the plugin zip to a DRAFT release. Nothing is signed yet, so no secrets are used.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/**"
+      - "companion/**"
+      - ".github/workflows/app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            exe: ""
+          - os: macos-latest        # Apple silicon
+            target: aarch64-apple-darwin
+            exe: ""
+          - os: macos-15-intel      # Intel; macos-13 has been retired
+            target: x86_64-apple-darwin
+            exe: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: ".exe"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Freeze the companion
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pyinstaller==6.22.3" "./companion[finance,racing,racing-chrome]"
+          pyinstaller --noconfirm --clean --distpath companion/packaging/dist --workpath companion/packaging/build companion/packaging/lanes-companion.spec
+          mkdir -p app/src-tauri/binaries
+          cp "companion/packaging/dist/lanes-companion${{ matrix.exe }}" "app/src-tauri/binaries/lanes-companion-${{ matrix.target }}${{ matrix.exe }}"
+          ls -l app/src-tauri/binaries
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: Linux system packages for Tauri 2
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - run: npm ci
+        working-directory: app
+
+      - run: npm run design:check
+        working-directory: app
+
+      - name: Build the installers (unsigned)
+        run: npx tauri build --target ${{ matrix.target }} --config src-tauri/tauri.sidecar.conf.json
+        working-directory: app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lanes-app-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/rpm/*.rpm
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+            app/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 tools/lanes.py zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lanes-app-*
+          path: installers
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l installers dist
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" installers/* dist/lanes-plugin.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" installers/* dist/lanes-plugin.zip \
+              --draft --title "Lanes $GITHUB_REF_NAME" --generate-notes
+          fi

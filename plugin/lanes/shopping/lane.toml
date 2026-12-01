@@ -1,11 +1,32 @@
 id = "shopping"
 name = "Shopping"
-version = 1
-summary = "Researches a purchase as far as its price deserves and gives you a short, honest shortlist. Never buys."
+version = 2
+tier = "core"
+summary = "Researches a purchase as far as its price deserves, watches prices, keeps your wishlist, and fills a cart for you to check. Pays only through a wallet you approve on your phone."
 group = "Home"
-color = "green"
-icons = ["shopping bag", "tag", "cart"]
+color = "fig"
+icons = ["bag", "gift", "search"]
 skill = "shopping"
-blocks = ["voice", "untrusted", "firstline", "lane"]
+blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]
 needs = []
-optional = ["files", "tasks"]
+optional = ["files", "mail"]
+
+[[interview]]
+ask = "Is a wallet connected (Stripe Link or Shop Pay), so you can approve purchases on your phone?"
+default = "No, I'll place orders myself"
+key = "wallet"
+
+[[interview]]
+ask = "Above roughly what price should I slow down and compare properly before suggesting anything?"
+default = "About the price of a nice dinner out"
+key = "careful_at"
+
+[[interview]]
+ask = "Any shops you prefer or avoid?"
+default = "No preference"
+key = "shops"
+
+[[interview]]
+ask = "At checkout, should I fill the cart and send you pictures of it, or just hand you the links?"
+default = "Fill the cart and send pictures"
+key = "checkout"

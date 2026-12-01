@@ -1,11 +1,32 @@
 id = "pet"
 name = "Pet"
 version = 1
-summary = "Keeps your pet's health record: daily notes, vet visits, lab results, and questions for the next visit."
+tier = "extra"
+summary = "For people with a pet: keeps its health record (daily notes, vet visits, lab results) and questions for the next visit. Record-keeping, not veterinary advice."
 group = "Home"
-color = "yellow"
-icons = ["paw", "cat", "dog"]
+color = "pencil"
+icons = ["heart", "edit"]
 skill = "pet"
 blocks = ["voice", "untrusted", "firstline", "lane"]
 needs = ["files"]
 optional = ["tasks", "calendar"]
+
+[[interview]]
+ask = "What's your pet's name, species and age? Several pets is fine."
+default = "Ask me when I first log something"
+key = "pets"
+
+[[interview]]
+ask = "Any conditions, medication or special diet I should know about?"
+default = "None known"
+key = "conditions"
+
+[[interview]]
+ask = "Anything you track by number, like weight or a stool score?"
+default = "Nothing yet"
+key = "tracked"
+
+[[interview]]
+ask = "Should reminders for rechecks and refills go to your task app or your calendar?"
+default = "The task app"
+key = "reminders"

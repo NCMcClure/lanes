@@ -24,7 +24,9 @@ import httpx
 
 from ..sdk import READ, SAVE, Connector, Ctx, ToolError
 
-connector = Connector("places", "Places", lane="outings")
+connector = Connector("places", "Places", lane="outings", about=(
+    "Finds places to eat and things to do near you, with travel times; the hub keeps your home area "
+    "(as rough as you like), your tastes, and the places you saved or turned down."))
 
 SEARCH = "https://places.googleapis.com/v1/places:searchText"
 FIELDS = ",".join("places." + f for f in (

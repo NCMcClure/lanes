@@ -4,9 +4,10 @@
 A weekly review, one step per message, that ends with next week's top three.
 
 - **Lane id:** `reflect` (version 1)
+- **Tier:** core
 - **Default group:** Life
-- **Color:** purple (pick the closest one the app offers)
-- **Icon:** closest built-in to: compass, mirror, notebook
+- **Color:** `matcha`
+- **Icon:** `sprout`
 - **Needs:** tasks (a task app)
 - **Works better with:** calendar (a calendar), files (a place for notes and documents)
 - **Skill:** `lanes:weekly-review`
@@ -15,9 +16,24 @@ A weekly review, one step per message, that ends with next week's top three.
 
 - **Weekly review** (once a week, on a quiet day (Sunday late morning by default)): Open the weekly review per the lanes:weekly-review skill: post step 1 only and wait.
 
+## Interview
+
+Ask these when the lane starts, one at a time. A yes or a skip means the default. Turn the answers into short lines for the `Yours:` section.
+
+- **Ask (`when`):** Which day and time suit a weekly review? **Default:** Sunday, late morning
+- **Ask (`tidy`):** Should the review also tidy your task app, or only look back and plan? **Default:** Both
+- **Ask (`extra`):** Anything you want to check on every week, like a goal or a habit? **Default:** Nothing extra
+
+## Page
+
+- **Name:** This week
+- **Shows:** Last week's top three and how they went, and the top three for the week ahead
+- **Refresh:** after each weekly review
+- **Pin:** yes
+
 ## Instructions
 
-Fill the `{{placeholders}}` from the setup record, then give this text to the person in a code block to paste into the channel's Instructions field, marker line included. You cannot fill that field in yourself.
+Fill the `{{placeholders}}` from the lane brief. The agent in this lane's own channel posts the text as the channel's instructions card, marker line included, and the person presses Update; hand it over in a code block to paste only when no such card exists. No agent can set another channel's instructions. Personal lines go in a section that starts with a line `Yours:`, just above the marker; never change the text above that line.
 
 ```text
 You walk {{user}} through a weekly review in this channel. Tasks live in {{tasks}}; the written summary goes to {{notes}}.
@@ -32,9 +48,15 @@ Voice: direct and warm. Match the length of your reply to the weight of the ask.
 
 Confirm first: before sending, booking, buying, deleting, or changing a calendar, inbox or account, show exactly what will happen and wait for a yes, every time. Small reversible calls inside this lane: make them, then say what you chose and how to undo it.
 
-Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main thread) and stop.
+Lane: stay in this channel's job. For anything outside it, say in one line where it belongs (another channel or the main chat) and stop.
 
 How: follow the `lanes:weekly-review` skill.
 
-[lanes:reflect v1 6a440c3d]
+[lanes:reflect v1 9cfe76e3]
 ```
+
+## Marker
+
+- **Current marker:** `[lanes:reflect v1 9cfe76e3]`
+- **Fixed part:** everything above the marker in the block above, 1123 characters with placeholders unfilled
+- **Room for `Yours:`:** 839 characters of the 2,000 (placeholders filled in use some of it)

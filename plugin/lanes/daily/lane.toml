@@ -1,19 +1,52 @@
 id = "daily"
 name = "Daily"
-version = 1
-summary = "A morning kickoff and an evening wrap, with one-word replies."
+version = 2
+tier = "core"
+summary = "A morning kickoff and an evening wrap, answered with one word or a reaction."
 group = "Life"
-color = "amber"
-icons = ["sun", "sunrise", "calendar"]
+color = "peach"
+icons = ["calendar", "checklist", "sun"]
 skill = "daily-rhythm"
-blocks = ["voice", "confirm", "asks", "lane"]
+blocks = ["voice", "confirm", "asks", "reactions", "lane"]
 needs = ["tasks"]
 optional = ["calendar", "files"]
+
+[reactions]
+on = "a kickoff item or nudge"
+thumbs_up = "Done"
+thumbs_down = "Skip today"
+exclaim = "Make it today's must-do"
+
+[[interview]]
+ask = "When does your day usually start, and when does it wind down?"
+default = "Kickoff around 8am, wrap around 8pm"
+key = "times"
+
+[[interview]]
+ask = "How many check-ins a day: morning only, morning and evening, or a midday one as well?"
+default = "Morning and evening"
+key = "checkins"
+
+[[interview]]
+ask = "Anything to leave out of the kickoff, like work tasks or a shared calendar?"
+default = "Nothing, show it all"
+key = "leave_out"
+
+[[interview]]
+ask = "Quiet hours when I should never post?"
+default = "10pm to 7am"
+key = "quiet"
+
+[[page]]
+name = "Today"
+shows = "The date, the calendar, today's top three, the checklist and any For you asks"
+refresh = "every morning, with the kickoff"
+pin = true
 
 [[routine]]
 name = "Morning kickoff"
 when = "every morning, around when the day starts"
-prompt = "Post the morning kickoff per the lanes:daily-rhythm skill."
+prompt = "Post the morning kickoff and republish the Today page per the lanes:daily-rhythm skill."
 
 [[routine]]
 name = "Evening wrap"

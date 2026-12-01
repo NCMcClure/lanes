@@ -1,16 +1,56 @@
 id = "outings"
 name = "Outings"
-version = 1
-summary = "A few places to eat and things to do near you each week, each one checked before it's suggested."
+version = 2
+tier = "extra"
+summary = "A few places to eat and things to do near you each week, each one checked before it's suggested. The Lanes hub it uses needs a Google Maps key."
 group = "Fun"
-color = "orange"
-icons = ["map pin", "compass", "fork and knife"]
+color = "sky"
+icons = ["mapPin", "food", "globe"]
 skill = "outings"
-blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]
+blocks = ["voice", "untrusted", "confirm", "firstline", "reactions", "lane"]
 needs = ["places"]
 optional = ["tasks", "calendar"]
+domains = ["{{hub}}"]
+
+[reactions]
+on = "a place"
+thumbs_up = "Save to shortlist"
+heart = "Been, liked it"
+thumbs_down = "Not for me"
+question = "More detail"
+
+[[interview]]
+ask = "Roughly where are you based? A neighbourhood or a cross street is enough."
+default = "Ask me before the first picks"
+key = "home_base"
+
+[[interview]]
+ask = "How far will you go, and how: drive, walk, bike or transit?"
+default = "Up to 25 minutes by car"
+key = "travel"
+
+[[interview]]
+ask = "A rough budget per person when eating out?"
+default = "Mid-range"
+key = "budget"
+
+[[interview]]
+ask = "Anything you're tired of or never want, like chains or loud bars?"
+default = "Nothing ruled out"
+key = "tired_of"
+
+[[interview]]
+ask = "Places to eat, things to do, or both?"
+default = "Both"
+key = "kinds"
+
+[[page]]
+name = "Shortlist"
+shows = "Saved places with travel time and a map link"
+refresh = "every week, with the picks"
+pin = false
 
 [[routine]]
 name = "Weekly picks"
 when = "once a week, midweek in the late afternoon"
-prompt = "Post this week's picks per the lanes:outings skill. Fewer than two that pass the checks: post nothing."
+prompt = "Post this week's picks and republish the Shortlist page per the lanes:outings skill. Fewer than two that pass the checks: post nothing."

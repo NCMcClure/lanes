@@ -1,19 +1,59 @@
 id = "media"
 name = "Media"
-version = 1
-summary = "A few film and series picks based on what you actually watch, and requests to your own media server."
+version = 2
+tier = "extra"
+summary = "For people who run their own media server with Overseerr or Jellyseerr: a few film and series picks with cover art, based on what you actually watch, and requests to that server. Needs the companion on your network."
 group = "Fun"
-color = "pink"
-icons = ["popcorn", "clapperboard", "television"]
+color = "fig"
+icons = ["slides", "music"]
 skill = "media"
-blocks = ["voice", "untrusted", "confirm", "firstline", "lane"]
+blocks = ["voice", "untrusted", "confirm", "firstline", "reactions", "lane"]
 needs = ["media"]
 optional = []
+domains = ["{{hub}}"]
+
+[reactions]
+on = "a pick"
+thumbs_up = "Request it"
+heart = "Loved it, more like this"
+thumbs_down = "Not for me"
+question = "Tell me more"
+
+[[interview]]
+ask = "Films, series, or both?"
+default = "Both"
+key = "kinds"
+
+[[interview]]
+ask = "Which streaming services do you have besides your own server, so I can say where else a pick is on?"
+default = "Just my server"
+key = "services"
+
+[[interview]]
+ask = "Anything you never want suggested, like horror or reality TV?"
+default = "Nothing ruled out"
+key = "never"
+
+[[interview]]
+ask = "How often would you like picks?"
+default = "Twice a week, late afternoon"
+key = "how_often"
+
+[[interview]]
+ask = "Should I say when something you requested is ready to watch?"
+default = "Yes, in the evening"
+key = "ready"
+
+[[page]]
+name = "Picks"
+shows = "Recent picks with their cover art, why each was picked, where it is available, and what is downloading"
+refresh = "with each picks run"
+pin = true
 
 [[routine]]
 name = "Picks"
 when = "twice a week, late afternoon"
-prompt = "Post picks per the lanes:media skill. If nothing clears the bar, post nothing."
+prompt = "Post picks and republish the Picks page per the lanes:media skill. If nothing clears the bar, post nothing."
 
 [[routine]]
 name = "Ready to watch"

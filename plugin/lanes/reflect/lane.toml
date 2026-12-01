@@ -1,14 +1,36 @@
 id = "reflect"
 name = "Reflect"
 version = 1
+tier = "core"
 summary = "A weekly review, one step per message, that ends with next week's top three."
 group = "Life"
-color = "purple"
-icons = ["compass", "mirror", "notebook"]
+color = "matcha"
+icons = ["sprout", "edit", "book"]
 skill = "weekly-review"
 blocks = ["voice", "confirm", "lane"]
 needs = ["tasks"]
 optional = ["calendar", "files"]
+
+[[interview]]
+ask = "Which day and time suit a weekly review?"
+default = "Sunday, late morning"
+key = "when"
+
+[[interview]]
+ask = "Should the review also tidy your task app, or only look back and plan?"
+default = "Both"
+key = "tidy"
+
+[[interview]]
+ask = "Anything you want to check on every week, like a goal or a habit?"
+default = "Nothing extra"
+key = "extra"
+
+[[page]]
+name = "This week"
+shows = "Last week's top three and how they went, and the top three for the week ahead"
+refresh = "after each weekly review"
+pin = true
 
 [[routine]]
 name = "Weekly review"

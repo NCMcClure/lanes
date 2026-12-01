@@ -1,14 +1,47 @@
 id = "home"
 name = "Home"
-version = 1
-summary = "One shopping list, a nudge when staples run low, and optional prices and cart at Kroger-family stores."
+version = 2
+tier = "extra"
+summary = "One grocery list on the Lanes hub, a nudge when staples run low, and optional prices and cart at Kroger-family stores in the US."
 group = "Home"
-color = "green"
-icons = ["shopping cart", "basket", "house"]
+color = "clay"
+icons = ["home", "food", "bag"]
 skill = "home"
-blocks = ["voice", "capture", "confirm", "lane"]
+blocks = ["voice", "capture", "confirm", "reactions", "lane"]
 needs = ["groceries"]
 optional = ["tasks"]
+domains = ["{{hub}}"]
+
+[reactions]
+on = "a staples nudge"
+thumbs_up = "Add it to the list"
+thumbs_down = "Don't suggest it again"
+
+[[interview]]
+ask = "Who do you shop for?"
+default = "Just me"
+key = "household"
+
+[[interview]]
+ask = "Should I nudge you when something you buy often is probably running low?"
+default = "Yes, in the afternoon"
+key = "nudges"
+
+[[interview]]
+ask = "Do you shop at a Kroger-family store and want prices, aisles and cart filling there?"
+default = "No, just the list"
+key = "store"
+
+[[interview]]
+ask = "Any brands or sizes you always buy?"
+default = "None yet, learn as we go"
+key = "brands"
+
+[[page]]
+name = "Shopping list"
+shows = "The list grouped by aisle, and staples that are probably running low"
+refresh = "when the list changes, at most once a day"
+pin = true
 
 [[routine]]
 name = "Staples check"

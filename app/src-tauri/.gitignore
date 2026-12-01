@@ -1,0 +1,6 @@
+# Build output, and the schemas the Tauri build writes.
+/target/
+/gen/schemas
+
+# The companion program is built in CI (PyInstaller) and dropped here; it is never committed.
+/binaries/

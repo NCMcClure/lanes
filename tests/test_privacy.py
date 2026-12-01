@@ -25,7 +25,7 @@ class PrivacyScan(unittest.TestCase):
 
     def test_ordinary_text_passes(self):
         text = ("Files live in knowledge/home/kettle.md and /home/user/notes. Write to sam@example.com or "
-                "https://user:pw@intranet.example.org/page. A nickname is fine.")
+                "https://user:pw@intranet.example.org/page. A nickname is fine. Run npx shadcn@4.23.0 add.")
         self.assertEqual(kinds(text, {privacy_scan.term_hash("ni" + "ck")}), "")
 
     def test_listed_words_match_whole_words_in_any_case_and_stay_masked(self):

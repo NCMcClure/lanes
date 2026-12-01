@@ -1,0 +1,182 @@
+/*
+ * The house style: its tokens, its type scale and the base styles.
+ *
+ * Monochrome, one orange accent that means "look here now", hairlines, small
+ * lowercase mono for labels. No shadow, gradient, glow or overshoot: depth is a
+ * hairline and a face tone.
+ *
+ * This is the one file with a colour value in it. Light sits on :root, dark on
+ * .dark, which the inline theme script sets on <html> before first paint
+ * (theme.ts, from the registry's lib). house-theme.css hands these tokens to
+ * Tailwind and shadcn under their own names; house-kit.css adds what a
+ * consumer with Preflight needs.
+ *
+ * Scripts read the two token blocks below as they are written (the first rule
+ * for :root, the first for .dark; in the registry, test/house-tokens.ts does),
+ * so each stays one flat block of hex values with no nested rule inside.
+ *
+ * The base rules sit in the base layer, under Tailwind's utilities, so a
+ * utility on an element wins over them. The @layer line below declares the
+ * order.
+ */
+
+@layer properties, theme, base, components, utilities;
+
+:root {
+  color-scheme: light;
+
+  --house-page: #f5f5f3;
+  --house-panel: #ffffff;
+  --house-sunk: #ebebe8;
+  --house-deeper: #dededa;
+  --house-ink: #171716;
+  --house-ink-2: #5c5c58;
+  --house-ink-3: #8e8e89; /* meta only, never body text */
+  --house-line: #1c1c1b;
+  --house-line-2: #b4b4ae;
+  --house-rule: #dcdcd7;
+  --house-accent: #ff5a1f;
+  --house-accent-ink: #c2410c;
+  --house-accent-soft: #ffe9df;
+  --house-on-accent: #171716; /* text on an accent fill, in both themes */
+  --house-focus: #c2410c;
+  --house-hue-blue: #2563eb;
+  --house-hue-green: #15803d;
+  --house-hue-violet: #7c3aed;
+  --house-hue-yellow: #a16207;
+  --house-hue-pink: #be185d;
+
+  --house-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --house-mono: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --house-hair: 1px;
+
+  /*
+   * The type scale: nmcclure.com's, blended over the house. Manrope 500 for
+   * headings with tight tracking, body at the second ink, DM Mono 300 for
+   * labels. The page title is nmcclure.com's large one, fitted to the width
+   * of the page it is set in (cqi: an open card's page is a size container).
+   */
+  --house-text-display: clamp(56px, 8vw, 104px);
+  --house-text-title: clamp(34px, 6.4cqi, 76px);
+  --house-text-h2: clamp(24px, 3.2cqi, 32px);
+  --house-text-lead: clamp(18px, 2.3cqi, 24px);
+  --house-text-h3: 20px;
+  --house-text-body: 17px;
+  --house-text-small: 14px;
+  --house-text-label: 13px;
+  --house-track-title: -0.045em;
+  --house-track-head: -0.03em;
+  --house-track-label: 0.02em;
+  --house-leading-body: 1.75;
+
+  /* Chrome motion is functional and eases out; springs belong to cards. */
+  --house-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --house-dur: 160ms;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --house-page: #0e0e0f;
+  --house-panel: #1e1e20;
+  --house-sunk: #161617;
+  --house-deeper: #111112;
+  --house-ink: #f1f1ee;
+  --house-ink-2: #a3a39d;
+  --house-ink-3: #74746f;
+  --house-line: #e9e9e5;
+  --house-line-2: #47474a;
+  --house-rule: #262628;
+  --house-accent: #ff6b2c;
+  --house-accent-ink: #ff8a57;
+  --house-accent-soft: #3a1c10;
+  --house-focus: #ff6b2c;
+  --house-hue-blue: #6ea0ff;
+  --house-hue-green: #4ade80;
+  --house-hue-violet: #a78bfa;
+  --house-hue-yellow: #facc15;
+  --house-hue-pink: #f472b6;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--house-page);
+    color: var(--house-ink);
+    font-family: var(--house-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--house-accent-soft);
+    color: var(--house-ink);
+  }
+
+  /* One ring, everywhere, never removed (save on the one panel below). */
+  :focus-visible {
+    outline: 2px solid var(--house-focus);
+    outline-offset: 2px;
+  }
+
+  /* The one exception: a popup's own panel, which its library focuses by script as it opens and a person cannot Tab to (a popover's or
+     sheet's dialog, a context menu's menu). A ring round the whole panel points at nothing; the items and controls inside keep theirs. */
+  :is([role="dialog"], [role="menu"])[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* A label: small lowercase mono, light. The words themselves are written as they are read; only the case is set here. */
+  .label {
+    font-family: var(--house-mono);
+    font-size: var(--house-text-label);
+    font-weight: 300;
+    letter-spacing: var(--house-track-label);
+    line-height: 1.4;
+    text-transform: lowercase;
+    color: var(--house-ink-2);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

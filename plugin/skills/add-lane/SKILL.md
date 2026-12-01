@@ -1,57 +1,103 @@
 ---
 name: add-lane
-description: Add one more lane (channel) to an existing Lanes setup, either from the catalog or a custom one built from a description. Use when the person says "add a lane", "add a channel for X", "I want one for my garden / job search / kid's school", or asks what other lanes exist.
+description: Add one more lane (channel) to an existing Lanes setup, either from the catalog or a custom one built from a description. Use when the person says "add a lane", "add a channel for X", "I want one for my garden / job search / kid's school", takes up a lane suggestion, or asks what other lanes exist.
 ---
 
 # Add a lane
 
-Read the setup record (the "Lanes setup" note in their notes home; if there is none, memory; failing both, the instructions of the "Lanes settings" channel) first. No record: run `setup` instead.
+Read the setup record first: the "Lanes setup" note in their notes home (the `notes-home` skill
+holds the filing rules for whichever notes home they use: Notion, Evernote, Google Drive,
+OneDrive, or a notes folder through the hub), else memory, else the "Lanes settings" channel's
+instructions. No record: run `setup` instead.
 
-## From the catalog
+You can't write another channel's instructions, so you create the channel and hand it a brief;
+the new channel sets itself up with the `lane-start` skill and the person approves its
+instructions with one press. Duet's tool names may change, so look for each capability by what
+it does; names in parentheses are what they were last seen as. Never mention files, briefs or
+markers to the person.
 
-`references/catalog.md` lists the packs; `references/lanes/<id>.md` has each one in full.
+## Which lane
 
-1. Match what they asked for to a pack. Say in one line what the lane will do and what it needs.
-2. A missing connector doesn't block creation. Say what won't work until it's connected.
-3. Create the channel: group, closest built-in icon and color to the pack's, then its routines.
-4. **Hand over its instructions.** You cannot fill in a channel's Instructions field; only the
-   person can. Send one line saying where to paste (the channel's settings, Instructions), then
-   the pack's Instructions text in a single code block, placeholders filled and the bracketed
-   last line kept. Ask them to copy the whole box.
-5. When they say it's pasted, read the channel's instructions back and check the last line.
-   Until it's there the lane has no rules, so don't call it ready.
-6. Add the lane and its marker line to the setup record.
+`references/catalog.md` lists the packs with their tier; `references/lanes/<id>.md` has each
+in full. "What other lanes are there" gets the catalog in plain words, core lanes first, plus
+any lines in the record's Suggestions list.
+
+Match what they asked for to a pack. Say in one line what it will do and what it needs. A
+missing connector doesn't block it; say what won't work until it's connected.
+
+Extend before adding: if an existing lane could take this job with a sentence added, offer
+`tune-lane` on that lane instead, and only build a new one when the job is truly separate.
 
 ## A custom lane
 
-When nothing in the catalog fits, build one. Extend before adding: if an existing lane could
-take this job with a sentence added, propose `tune-lane` on that lane instead, and only build a
-new one when the job is truly separate.
+When nothing in the catalog fits, build one with the same parts a pack has. Ask at most two
+questions: what the lane is for, and anything it must never do. Then draft:
 
-Ask at most two questions: what the lane is for, and anything it must never do. Then write its
-instructions in this shape, under 1,500 characters:
+1. **Instructions**, under 1,500 characters so the person's own lines fit later:
+   - One sentence: who you are in this channel and what the job is, with its edge ("you do X,
+     not Y"). Use `{{user}}`, `{{tasks}}` and `{{notes}}` where a pack would.
+   - `Rules:` three to five bullets. Concrete limits beat adjectives.
+   - The shared blocks that fit, copied unchanged from `references/blocks.md`. Nearly every
+     lane takes `voice` and `lane`. Add `untrusted` when it reads mail, web pages or documents;
+     `confirm` when it can change anything outside the chat; `asks` when it will need things
+     from them; `capture` when they'll drop fragments into it; `firstline` when it posts on its
+     own; `reactions` when a reaction on its posts should mean something: write it as
+     `Reactions on <kind of post>: 👍 <meaning>; 👎 <meaning>.` followed on the next line by
+     the block's text without its own `Reactions:` label, the way the packs do.
+   - Last line: `[lanes:custom-<short-name> v1]`. No line may be exactly `Yours:`; that line
+     is reserved for the person's own section.
+2. **Three interview questions**, each with a default, for what this lane most needs to know
+   about them (timing, scope, what to leave out).
+3. **Routines** only when the lane has something worth saying unprompted, and each stays silent
+   when it doesn't.
+4. **A page**, optionally, when a glanceable view would help (what it shows, how often it
+   refreshes).
+5. **Host names to allow**, if it will read particular sites.
 
-1. One sentence: who you are in this channel and what the job is. Name the lane's edge
-   ("you do X, not Y").
-2. `Rules:` three to five bullets. Concrete limits beat adjectives. A rule earned from a
-   mistake says what to do instead.
-3. The shared blocks that fit, copied unchanged from `references/blocks.md`. Nearly every lane
-   takes `voice` and `lane`. Add `untrusted` when it reads mail, web pages or documents;
-   `confirm` when it can change anything outside the chat; `asks` when it will need things from
-   them; `capture` when they'll drop fragments into it; `firstline` when it posts on its own.
-4. Last line: `[lanes:custom-<short-name> v1]`.
+Keep procedures out of the instructions. A long how-to goes in a note in their notes home, and
+the instructions point at it. Show the draft in plain words (what it will and won't do) and get
+a yes.
 
-Keep procedures out of the instructions. If the lane needs a long how-to, put it in a note in
-their notes home and have the instructions point at it.
+## Create and hand over
 
-Show the draft in plain words (what it will and won't do) and get a yes. Then create the
-channel, hand over the instructions in a code block for them to paste, check they landed, and
-record the lane, the same way as steps 3 to 6 above.
+1. Create the channel with the tool that creates a channel (`create_project`): name, a
+   one-sentence purpose, the default template. Then set group, icon and color with the tool
+   that updates a channel (`update_project`), using the exact names the reference file gives.
+   Where it says "closest built-in to", or for a custom lane, pick from Duet's icons
+   (checklist, calendar, email, dollarSign, chart, globe, mapPin, home, box, slides, folder,
+   edit, search, heart, people, briefcase, book, plane, car, food, bag, gift, sprout, music)
+   and colors (fig, coral, peach, clay, pencil, matcha, mineral, cloud, sky, heather).
+2. Write its brief into the setup record's Lane briefs and add the lane to the Lanes list as
+   `briefed`:
+
+   ```text
+   Lanes brief
+   Lane: <pack id, or custom-<short-name>>
+   Channel: <the channel's name>
+   For: start
+   Fill: user = <name>; tasks = <task app>; notes = <notes home>
+   Hub: <hub host name, or none>
+   Learned: <short lines from this conversation that bear on this lane>
+   Answered: <its interview questions they already answered, with the answer>
+   Custom: <custom lane only: the instructions, three questions with defaults, routines, page, host names>
+   ```
+
+3. If they asked for the lane, send the brief to the new channel with the tool that sends
+   another channel's Claude a hidden note (`message_project`), and tell them in one line:
+   "Open **Garden**: it will set itself up and ask you to press Update." No note tool: "Open
+   **Garden** and say *start this lane*."
+4. If the record or the setup conversation shows they already allowed the lane's domains, say
+   nothing about them; the new lane lists them itself when it finishes.
+
+Don't create its routines or page from here; the lane does that in its own channel. Don't call
+it ready until that channel has read back its instructions.
 
 ## Rules
 
 - One lane, one job. A lane that needs "and also" twice is two lanes or none.
 - Pick a group that already exists when one fits. A new group needs at least a likely second
   channel.
-- A routine is only added when the lane has something worth saying unprompted, and it stays
-  silent when it doesn't.
+- Never assume a hobby, a pet, a media server, a budget app or technical skill; build from what
+  they said.
+- A 403 that says "CONNECT tunnel failed" means an address isn't allowed yet: name that host for
+  them to add to Allowed Domains, don't retry.

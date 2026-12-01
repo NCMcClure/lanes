@@ -6,6 +6,10 @@ The post they're answering usually doesn't carry the task's id. Find the task by
 the post, read its description, then act. Don't reply until the change has actually landed in
 the task app.
 
+A reaction (👍 done, 👎 skip today, ‼️ must-do) brings no words, only the id of the message it
+was on. Look that message up in this channel's timeline; its first line is the task's name.
+Then treat 👍 exactly like the word "done" below.
+
 ## Cases
 
 - **"done" on a task with one outcome** (ship X, pay Y, call Z): complete the whole task, even

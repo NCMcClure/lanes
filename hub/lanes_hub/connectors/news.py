@@ -17,7 +17,9 @@ from xml.etree import ElementTree
 from ..net import fetch
 from ..sdk import READ, SAVE, Connector, Ctx, ToolError
 
-connector = Connector("news", "News")
+connector = Connector("news", "News", about=(
+    "Picks stories from the feeds and topics you follow; the hub keeps your list of feeds and topics,"
+    " what you said you like, and which stories it already showed you."))
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 MAX_SOURCES = 40

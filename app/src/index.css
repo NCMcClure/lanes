@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+@import './styles/house-fonts.css';
+@import './styles/house.css';
+@import './styles/house-theme.css';
+@import './styles/house-kit.css';
+@import './styles/house-prose.css';

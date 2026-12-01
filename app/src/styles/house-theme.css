@@ -1,0 +1,274 @@
+/*
+ * The house's names for Tailwind v4 and shadcn. The values are the house's
+ * (house.css, the one file with a colour in it); this file only gives them the
+ * names Tailwind's utilities and shadcn's components are written against.
+ *
+ * It brings in no Tailwind and no @source: a consumer's own stylesheet does
+ * that (with or without Preflight), then imports house.css and this file.
+ *
+ * Upstream names (text-sm, font-semibold, tracking-tight, sm:, max-w-sm) are
+ * aliases: each answers with a house value, so an imported component keeps its
+ * layout and type. There is no radius scale and no shadow scale on purpose:
+ * with those keys absent, rounded-md, shadow-xs and blur-sm emit nothing, so
+ * upstream comes out square and flat. Do not add --radius-* or --shadow-*.
+ *
+ * Every name a component can reach through var() is declared on :root whether
+ * or not a class uses it (`static`): a style object's var(--color-hue-yellow)
+ * is read by no scanner, so without it the colour would be undefined. The
+ * animations alone stay unstatic, so no keyframes ship until a class asks.
+ * shadcn's bare names (--background, --chart-1) are declared here too, each the
+ * house token of its --color- twin, for upstream code that writes them.
+ */
+
+/* The theme toggle sets a class on <html> (theme.ts); dark: follows it, not the system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme static {
+  /* None of Tailwind's own palette, type or radii: only what is named here exists. */
+  --*: initial;
+
+  --spacing: 0.25rem;
+
+  /* The house's one breakpoint is md, a phone below it (max-md:); the others keep upstream's widths. */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 810px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  /* Square, everywhere. Not a knob. */
+  --radius: 0;
+}
+
+@theme static inline {
+  /* Upstream's container widths, for max-w-* and @container sizes: layout, not look. */
+  --container-3xs: 16rem;
+  --container-2xs: 18rem;
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-5xl: 64rem;
+  --container-6xl: 72rem;
+  --container-7xl: 80rem;
+
+  --aspect-video: 16 / 9;
+
+  /* The house sets three weights: 400 body, 500 headings, 600 the strongest; 300 is the label's. */
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
+
+  /* The line heights the house sets: 1 the page title, 1.2 headings, 1.4 lead and label, 1.5 the base. */
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.4;
+  --leading-normal: 1.5;
+
+  /* shadcn's names, each onto the house token it stands for. */
+  --color-background: var(--house-page);
+  --color-foreground: var(--house-ink);
+  --color-card: var(--house-panel);
+  --color-card-foreground: var(--house-ink);
+  --color-popover: var(--house-panel);
+  --color-popover-foreground: var(--house-ink);
+  --color-primary: var(--house-ink);
+  --color-primary-foreground: var(--house-panel);
+  --color-secondary: var(--house-sunk);
+  --color-secondary-foreground: var(--house-ink);
+  --color-muted: var(--house-sunk);
+  --color-muted-foreground: var(--house-ink-2);
+  /* shadcn's "accent" is its hover face, not the house accent. */
+  --color-accent: var(--house-sunk);
+  --color-accent-foreground: var(--house-ink);
+  /* Destructive is the accent's ink, never a new red. */
+  --color-destructive: var(--house-accent-ink);
+  --color-border: var(--house-line-2);
+  --color-input: var(--house-line-2);
+  --color-ring: var(--house-focus);
+  /* The house accent, under the one name that says what it is for: look here now. */
+  --color-signal: var(--house-accent);
+  --color-signal-foreground: var(--house-on-accent);
+
+  /* The sidebar is the page's face, set apart by its hairline. */
+  --color-sidebar: var(--house-page);
+  --color-sidebar-foreground: var(--house-ink);
+  --color-sidebar-primary: var(--house-ink);
+  --color-sidebar-primary-foreground: var(--house-panel);
+  --color-sidebar-accent: var(--house-sunk);
+  --color-sidebar-accent-foreground: var(--house-ink);
+  --color-sidebar-border: var(--house-line-2);
+  --color-sidebar-ring: var(--house-focus);
+
+  /*
+   * shadcn's bare names, which upstream writes in style objects and arbitrary
+   * values (var(--background), var(--chart-1)): each the house token of its
+   * --color- twin, one line each. The house's own colours have none.
+   */
+  --background: var(--house-page);
+  --foreground: var(--house-ink);
+  --card: var(--house-panel);
+  --card-foreground: var(--house-ink);
+  --popover: var(--house-panel);
+  --popover-foreground: var(--house-ink);
+  --primary: var(--house-ink);
+  --primary-foreground: var(--house-panel);
+  --secondary: var(--house-sunk);
+  --secondary-foreground: var(--house-ink);
+  --muted: var(--house-sunk);
+  --muted-foreground: var(--house-ink-2);
+  --accent: var(--house-sunk);
+  --accent-foreground: var(--house-ink);
+  --destructive: var(--house-accent-ink);
+  --border: var(--house-line-2);
+  --input: var(--house-line-2);
+  --ring: var(--house-focus);
+  --chart-1: var(--house-hue-blue);
+  --chart-2: var(--house-hue-green);
+  --chart-3: var(--house-hue-violet);
+  --chart-4: var(--house-hue-yellow);
+  --chart-5: var(--house-hue-pink);
+  --sidebar: var(--house-page);
+  --sidebar-foreground: var(--house-ink);
+  --sidebar-primary: var(--house-ink);
+  --sidebar-primary-foreground: var(--house-panel);
+  --sidebar-accent: var(--house-sunk);
+  --sidebar-accent-foreground: var(--house-ink);
+  --sidebar-border: var(--house-line-2);
+  --sidebar-ring: var(--house-focus);
+
+  /* The entity hues tell things apart; they never mean good or bad. Charts take them in this order. */
+  --color-hue-blue: var(--house-hue-blue);
+  --color-hue-green: var(--house-hue-green);
+  --color-hue-violet: var(--house-hue-violet);
+  --color-hue-yellow: var(--house-hue-yellow);
+  --color-hue-pink: var(--house-hue-pink);
+  --color-chart-1: var(--house-hue-blue);
+  --color-chart-2: var(--house-hue-green);
+  --color-chart-3: var(--house-hue-violet);
+  --color-chart-4: var(--house-hue-yellow);
+  --color-chart-5: var(--house-hue-pink);
+
+  /* The house's own, where shadcn has no name for it. */
+  --color-deeper: var(--house-deeper);
+  --color-ink-3: var(--house-ink-3);
+  --color-line: var(--house-line);
+  --color-rule: var(--house-rule);
+
+  --font-sans: var(--house-sans);
+  --font-mono: var(--house-mono);
+
+  /* The house scale by its own names. */
+  --text-label: var(--house-text-label);
+  --text-small: var(--house-text-small);
+  --text-body: var(--house-text-body);
+  --text-h3: var(--house-text-h3);
+  --text-lead: var(--house-text-lead);
+  --text-h2: var(--house-text-h2);
+  --text-title: var(--house-text-title);
+  --text-display: var(--house-text-display);
+
+  /* Upstream's sizes, each the nearest house size (12px reads as the 13px label; nothing is smaller). */
+  --text-xs: var(--house-text-label);
+  --text-sm: var(--house-text-small);
+  --text-base: var(--house-text-body);
+  --text-lg: var(--house-text-h3);
+  --text-xl: var(--house-text-h3);
+  --text-2xl: var(--house-text-h2);
+  --text-3xl: var(--house-text-h2);
+  /*
+   * From 4xl up, imported components cap at the h2 (32px at most): they never
+   * know the house's fluid title sizes, and a stat or a price written text-4xl
+   * would overflow its box at 76px. Big type is asked for by the house's own
+   * name, text-title or text-display. Owner ruling 2026-11-17: "Yes, cap at 32px".
+   */
+  --text-4xl: var(--house-text-h2);
+  --text-5xl: var(--house-text-h2);
+  --text-6xl: var(--house-text-h2);
+  --text-7xl: var(--house-text-h2);
+  --text-8xl: var(--house-text-h2);
+  --text-9xl: var(--house-text-h2);
+
+  --leading-body: var(--house-leading-body);
+  --leading-relaxed: var(--house-leading-body);
+  --leading-loose: var(--house-leading-body);
+
+  --tracking-label: var(--house-track-label);
+  --tracking-head: var(--house-track-head);
+  --tracking-title: var(--house-track-title);
+  --tracking-tighter: var(--house-track-title);
+  --tracking-tight: var(--house-track-head);
+  --tracking-normal: 0em;
+  --tracking-wide: var(--house-track-label);
+  --tracking-wider: var(--house-track-label);
+  --tracking-widest: var(--house-track-label);
+
+  /* Every curve eases out: no bounce, no spring. */
+  --ease-in: var(--house-ease);
+  --ease-out: var(--house-ease);
+  --ease-in-out: var(--house-ease);
+
+  --default-transition-duration: var(--house-dur);
+  --default-transition-timing-function: var(--house-ease);
+}
+
+/* Not static: a keyframes name (spin, pulse) could meet a consumer's own, so these ship only when a class uses one. */
+@theme inline {
+  /* Things arrive and leave by fading: no zoom, no slide. */
+  --animate-in: house-fade-in var(--house-dur) var(--house-ease) both;
+  --animate-out: house-fade-out var(--house-dur) var(--house-ease) both;
+  /* A spinner turns at an even rate: easing a full turn would make it stutter. */
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s var(--house-ease) infinite;
+  --animate-accordion-down: accordion-down var(--house-dur) var(--house-ease);
+  --animate-accordion-up: accordion-up var(--house-dur) var(--house-ease);
+
+  @keyframes house-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes house-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* shadcn's (shadcn/dist/tailwind.css, 4.23.0). */
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height, var(--accordion-panel-height, auto));
+    }
+    to {
+      height: 0;
+    }
+  }
+}

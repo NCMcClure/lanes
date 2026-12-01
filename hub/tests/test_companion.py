@@ -17,7 +17,7 @@ from lanes_companion.config import Config as CompanionConfig  # noqa: E402
 
 from lanes_hub.auth import OWNER  # noqa: E402
 from lanes_hub.connectors import history, notes  # noqa: E402
-from test_hub import URL, call, make  # noqa: E402
+from test_hub import URL, call, make, stored  # noqa: E402
 
 
 class Wire:
@@ -67,7 +67,7 @@ def test_a_companion_needs_a_device_token_and_a_source_the_hub_has(hub):
     assert client.post("/companion/v1/notes", json={"action": "hello"}, headers={"Authorization": "Bearer nope"}).status_code == 401
     assert client.post("/companion/v1/news", json={}, headers={"Authorization": f"Bearer {wire.token}"}).status_code == 404
     assert wire.post("notes", {"action": "hello"}) == {"ops": []}
-    assert wire.token not in (store.data_dir / "hub.db").read_bytes().decode("latin1")
+    assert wire.token not in stored(store).decode("latin1")
     assert store.remove_device(OWNER, "laptop")
     assert client.post("/companion/v1/notes", json={"action": "hello"}, headers={"Authorization": f"Bearer {wire.token}"}).status_code == 401
 
@@ -455,7 +455,7 @@ def test_a_lookup_is_relayed_live_and_says_so_plainly_when_the_computer_is_off(m
     t = listening(wire, fetch)
     found = call(client, "media_search", {"query": "heat"})["results"]
     t.join(timeout=15)
-    assert found == [{"type": "movie", "tmdb": 11, "title": "Heat", "year": "1995", "rating": 8.3, "overview": "", "status": "in library"}]
+    assert found == [{"type": "movie", "tmdb": 11, "title": "Heat", "year": "1995", "rating": 8.3, "overview": "", "status": "in library", "has_poster": False}]
 
     import lanes_hub.sdk as sdk
     original = sdk.Ctx.ask
@@ -572,9 +572,9 @@ def test_money_is_answered_live_and_none_of_it_is_kept_on_the_hub(finance_hub):
     assert call(client, "finance_month", {"month": "2026-03"})["spent"] == 2100.0
     t.join(timeout=25)
     assert "error" in call(client, "finance_month", {"month": "March"})
-    stored = (store.data_dir / "hub.db").read_bytes() + (store.data_dir / "audit.jsonl").read_bytes()
+    kept = stored(store) + (store.data_dir / "audit.jsonl").read_bytes()
     for figure in [b"1200.5", b"2100", b"Checking", b"4000"]:
-        assert figure not in stored
+        assert figure not in kept
     assert store.pending_ops(OWNER, "finance") == []
 
 
